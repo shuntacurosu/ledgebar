@@ -12,10 +12,10 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
 pub const FONT_FAMILY: PCWSTR = w!("Segoe UI");
-pub const FONT_PX: f32 = 13.0;
-pub const PAD_PX: f32 = 10.0;
-const INSET_PX: f32 = 4.0;
-const RADIUS_PX: f32 = 4.0;
+pub const FONT_PX_AT_96DPI: f32 = 13.0;
+pub const PAD_PX_AT_96DPI: f32 = 10.0;
+const HOVER_INSET_Y_PX_AT_96DPI: f32 = 4.0;
+const HOVER_RADIUS_PX_AT_96DPI: f32 = 4.0;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Bg {
@@ -64,7 +64,7 @@ impl Renderer {
                 DWRITE_FONT_WEIGHT_NORMAL,
                 DWRITE_FONT_STYLE_NORMAL,
                 DWRITE_FONT_STRETCH_NORMAL,
-                FONT_PX * scale,
+                FONT_PX_AT_96DPI * scale,
                 w!(""),
             )?;
             f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
@@ -82,7 +82,7 @@ impl Renderer {
         unsafe { self.dw.CreateTextLayout(&wide, &f, w, h) }
     }
 
-    pub fn measure(&mut self, text: &str, scale: f32) -> f32 {
+    pub fn measure_px(&mut self, text: &str, scale: f32) -> f32 {
         self.layout(text, 10_000.0, 100.0, scale)
             .and_then(|l| unsafe {
                 let mut m = DWRITE_TEXT_METRICS::default();
@@ -92,7 +92,7 @@ impl Renderer {
             .unwrap_or(text.chars().count() as f32 * 7.0 * scale)
     }
 
-    pub fn draw(
+    pub fn draw_and_place(
         &mut self,
         hwnd: HWND,
         pos: (i32, i32),
@@ -150,11 +150,11 @@ impl Renderer {
                 };
                 if let Some(color) = fill {
                     let brush = rt.CreateSolidColorBrush(&color, None)?;
-                    let inset = INSET_PX * scale;
+                    let inset = HOVER_INSET_Y_PX_AT_96DPI * scale;
                     let rr = D2D1_ROUNDED_RECT {
                         rect: D2D_RECT_F { left: c.x0 + 1.0, top: inset, right: c.x1 - 1.0, bottom: h as f32 - inset },
-                        radiusX: RADIUS_PX * scale,
-                        radiusY: RADIUS_PX * scale,
+                        radiusX: HOVER_RADIUS_PX_AT_96DPI * scale,
+                        radiusY: HOVER_RADIUS_PX_AT_96DPI * scale,
                     };
                     rt.FillRoundedRectangle(&rr, &brush);
                 }

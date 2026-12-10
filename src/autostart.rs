@@ -4,35 +4,43 @@ use windows::core::*;
 const RUN_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 const VALUE: PCWSTR = w!("Ledgebar");
 
-pub fn enabled() -> bool {
-    is_set(VALUE)
+pub fn enabled_for_this_exe() -> bool {
+    std::env::current_exe().is_ok_and(|exe| read(VALUE).as_deref() == Some(command_for(&exe).as_str()))
 }
 
-pub fn set(on: bool) {
-    set_value(VALUE, on);
+pub fn set_for_this_exe(on: bool) {
+    match std::env::current_exe() {
+        Ok(exe) if on => write(VALUE, &command_for(&exe)),
+        _ => delete(VALUE),
+    }
 }
 
-fn is_set(name: PCWSTR) -> bool {
-    let mut size = 0u32;
-    unsafe { RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, name, RRF_RT_REG_SZ, None, None, Some(&mut size)) }.is_ok()
+fn command_for(exe: &std::path::Path) -> String {
+    format!("\"{}\"", exe.display())
 }
 
-fn set_value(name: PCWSTR, on: bool) {
+fn read(name: PCWSTR) -> Option<String> {
+    let mut buf = [0u16; 1024];
+    let mut size = std::mem::size_of_val(&buf) as u32;
     unsafe {
-        if !on {
-            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, name);
-            return;
-        }
-        let Ok(exe) = std::env::current_exe() else { return };
-        let cmd: Vec<u16> = format!("\"{}\"", exe.display()).encode_utf16().chain(Some(0)).collect();
-        let _ = RegSetKeyValueW(
-            HKEY_CURRENT_USER,
-            RUN_KEY,
-            name,
-            REG_SZ.0,
-            Some(cmd.as_ptr() as *const _),
-            (cmd.len() * 2) as u32,
-        );
+        RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, name, RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as *mut _), Some(&mut size))
+            .ok()
+            .ok()?;
+    }
+    let len = (size as usize / 2).saturating_sub(1);
+    Some(String::from_utf16_lossy(&buf[..len]))
+}
+
+fn write(name: PCWSTR, value: &str) {
+    let data: Vec<u16> = value.encode_utf16().chain(Some(0)).collect();
+    unsafe {
+        let _ = RegSetKeyValueW(HKEY_CURRENT_USER, RUN_KEY, name, REG_SZ.0, Some(data.as_ptr() as *const _), (data.len() * 2) as u32);
+    }
+}
+
+fn delete(name: PCWSTR) {
+    unsafe {
+        let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, name);
     }
 }
 
@@ -41,11 +49,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn toggle_roundtrip() {
+    fn writes_reads_and_deletes_a_run_value() {
         let name = w!("LedgebarTest");
-        set_value(name, true);
-        assert!(is_set(name));
-        set_value(name, false);
-        assert!(!is_set(name));
+        write(name, "\"C:\\x\\ledgebar.exe\"");
+        assert_eq!(read(name).as_deref(), Some("\"C:\\x\\ledgebar.exe\""));
+        delete(name);
+        assert_eq!(read(name), None);
+    }
+
+    #[test]
+    fn the_command_quotes_the_exe_path() {
+        assert_eq!(command_for(std::path::Path::new(r"C:\Program Files\L\ledgebar.exe")), r#""C:\Program Files\L\ledgebar.exe""#);
     }
 }

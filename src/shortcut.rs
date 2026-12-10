@@ -46,11 +46,12 @@ fn write_link(lnk: &Path, exe: &Path) -> Result<()> {
     }
 }
 
-pub fn ensure() {
+pub fn create_once_then_repoint() {
     let Ok(exe) = std::env::current_exe() else { return };
     let Some(dir) = programs_dir() else { return };
     let lnk = dir.join("Ledgebar.lnk");
-    if lnk.exists() || !created_before() {
+    let user_deleted_it = !lnk.exists() && created_before();
+    if !user_deleted_it {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         }

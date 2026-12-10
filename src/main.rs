@@ -1,6 +1,6 @@
 //! Windows のトレイアイコンは文字を出せないので、タスクバーを owner にした最前面の
 //! layered ウィンドウを通知領域の左に重ね、そこにプラグインの 1 行目を描く。
-//! owner は常に owner より上に置かれるので、タスクバーをクリックしても潜らない。
+//! 所有されたウィンドウは常に owner より上に置かれるので、タスクバーをクリックしても潜らない。
 
 #![windows_subsystem = "windows"]
 // match の腕に未 import の定数名を書くと、何にでも一致する変数束縛になって以降の腕が全部死ぬ。
@@ -14,9 +14,10 @@ mod plugin;
 mod render;
 mod shortcut;
 
-use menu::{Action, HITMAP, HitMap, Menu};
+use menu::{Action, HITMAP, HitMap, Menu, Outcome};
 use plugin::{Plugin, RunResult};
-use render::{Bg, Cell, PAD_PX, Renderer};
+use layout::{Need, Span};
+use render::{Bg, Cell, PAD_PX_AT_96DPI, Renderer};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -50,17 +51,25 @@ struct Entry {
     result: Option<RunResult>,
 }
 
+type PluginsByFileName = BTreeMap<String, Entry>;
+
+struct Slot {
+    key: String,
+    x0: i32,
+    x1: i32,
+}
+
 struct App {
     hwnd: HWND,
     dir: PathBuf,
     dark: bool,
-    entries: BTreeMap<String, Entry>,
+    entries: PluginsByFileName,
     tx: Sender<(PathBuf, RunResult)>,
     rx: Receiver<(PathBuf, RunResult)>,
     renderer: Renderer,
     widths: layout::StickyWidths,
     hover: Option<usize>,
-    active: Option<usize>,
+    open_menu: Option<usize>,
     tracking_leave: bool,
     cycle: usize,
     next_cycle: Instant,
@@ -68,8 +77,7 @@ struct App {
     taskbar: HWND,
     visible: bool,
     origin: (i32, i32),
-    slots: Vec<(i32, i32)>,
-    keys: Vec<String>,
+    slots: Vec<Slot>,
 }
 
 thread_local! {
@@ -155,7 +163,7 @@ fn plugin_dir() -> PathBuf {
     base.join("Ledgebar").join("plugins")
 }
 
-fn ensure_plugin_dir(dir: &Path) {
+fn create_plugin_dir_with_examples(dir: &Path) {
     if dir.is_dir() {
         return;
     }
@@ -286,29 +294,40 @@ impl App {
             .iter()
             .filter_map(|(k, e)| self.label(k, e).map(|(t, c)| (k.clone(), t, c)))
             .collect();
-        let needs: Vec<(String, f32)> = labels
+        let needs: Vec<Need> = labels
             .iter()
-            .map(|(key, text, _)| (key.clone(), self.renderer.measure(text, scale) + 2.0 * PAD_PX * scale))
+            .map(|(key, text, _)| Need {
+                key: key.clone(),
+                width: self.renderer.measure_px(text, scale) + 2.0 * PAD_PX_AT_96DPI * scale,
+            })
             .collect();
-        let spans = self.widths.arrange(&needs);
-        let width = spans.last().map_or(0.0, |s| s.1).ceil() as i32;
+        let spans: Vec<Span> = self.widths.arrange(&needs);
+        let width = spans.last().map_or(0.0, |s| s.x1).ceil() as i32;
         self.origin = layout::origin(right, tb.top, width, (MARGIN_PX * scale) as i32);
-        self.slots = spans.iter().map(|&(a, b)| (a as i32, b as i32)).collect();
-        let cells_src: Vec<_> = labels.iter().zip(&spans).map(|((_, t, c), &(a, b))| (t, *c, a, b)).collect();
-        self.keys = labels.iter().map(|l| l.0.clone()).collect();
+        self.slots = labels
+            .iter()
+            .zip(&spans)
+            .map(|((key, _, _), s)| Slot { key: key.clone(), x0: s.x0 as i32, x1: s.x1 as i32 })
+            .collect();
         HITMAP.with(|h| {
-            *h.borrow_mut() = HitMap { left: self.origin.0, top: self.origin.1, height, slots: self.slots.clone() }
+            *h.borrow_mut() = HitMap {
+                left: self.origin.0,
+                top: self.origin.1,
+                height,
+                slots: self.slots.iter().map(|s| (s.x0, s.x1)).collect(),
+            }
         });
 
-        let cells: Vec<Cell> = cells_src
+        let cells: Vec<Cell> = labels
             .iter()
+            .zip(&spans)
             .enumerate()
-            .map(|(i, (text, color, x0, x1))| Cell {
+            .map(|(i, ((_, text, color), s))| Cell {
                 text,
                 color: *color,
-                x0: *x0,
-                x1: *x1,
-                bg: if Some(i) == self.active {
+                x0: s.x0,
+                x1: s.x1,
+                bg: if Some(i) == self.open_menu {
                     Bg::Pressed
                 } else if Some(i) == self.hover {
                     Bg::Hover
@@ -317,13 +336,17 @@ impl App {
                 },
             })
             .collect();
-        let _ = self.renderer.draw(self.hwnd, self.origin, (width, height), &cells, self.dark, scale);
+        let _ = self.renderer.draw_and_place(self.hwnd, self.origin, (width, height), &cells, self.dark, scale);
         if !self.visible {
             unsafe {
                 let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
             }
             self.visible = true;
         }
+    }
+
+    fn slot_at(&self, x: i32) -> Option<usize> {
+        self.slots.iter().position(|s| s.x0 <= x && x < s.x1)
     }
 
     fn index_at_screen(&self, p: POINT) -> Option<usize> {
@@ -339,11 +362,16 @@ impl App {
 
     fn tick(&mut self) {
         self.drain();
-        self.render();
+        self.follow_taskbar();
         if Instant::now() >= self.next_scan {
             self.next_scan = Instant::now() + RESCAN;
             self.scan();
         }
+        self.clear_stale_hover();
+    }
+
+    fn follow_taskbar(&mut self) {
+        self.render();
         if self.visible {
             unsafe {
                 let _ = SetWindowPos(
@@ -357,13 +385,16 @@ impl App {
                 );
             }
         }
+    }
+
+    fn clear_stale_hover(&mut self) {
         if self.hover.is_some() && self.index_at_screen(cursor_pos()).is_none() {
             self.set_hover(None);
         }
     }
 
     fn build_menu(&self, idx: usize) -> Option<Menu> {
-        let key = self.keys.get(idx)?;
+        let key = &self.slots.get(idx)?.key;
         let e = self.entries.get(key)?;
         let mut m = Menu::new();
         let root = m.root();
@@ -385,13 +416,13 @@ impl App {
         m.add(root, "Refresh", Some(Action::Refresh), false);
         m.add(root, "Open Plugin Folder", Some(Action::OpenFolder), false);
         m.separator(root);
-        m.add_with(root, "Start at Login", Some(Action::ToggleAutostart), false, autostart::enabled());
+        m.add_with(root, "Start at Login", Some(Action::ToggleAutostart), false, autostart::enabled_for_this_exe());
         m.add(root, "Quit Ledgebar", Some(Action::Quit), false);
         Some(m)
     }
 
     fn run(&mut self, idx: usize, action: Action) {
-        let Some(key) = self.keys.get(idx).cloned() else { return };
+        let Some(key) = self.slots.get(idx).map(|s| s.key.clone()) else { return };
         match action {
             Action::Refresh => {
                 if let Some(e) = self.entries.get(&key) {
@@ -399,7 +430,7 @@ impl App {
                 }
             }
             Action::OpenFolder => open_path(&self.dir),
-            Action::ToggleAutostart => autostart::set(!autostart::enabled()),
+            Action::ToggleAutostart => autostart::set_for_this_exe(!autostart::enabled_for_this_exe()),
             Action::Quit => unsafe {
                 let _ = DestroyWindow(self.hwnd);
             },
@@ -434,35 +465,33 @@ fn local_hms(unix_secs: u64) -> String {
     format!("{:02}:{:02}:{:02}", local.wHour, local.wMinute, local.wSecond)
 }
 
-fn menu_loop(hwnd: HWND, mut idx: usize) {
+fn show_menus_until_closed(hwnd: HWND, mut idx: usize) {
     loop {
         let prepared = with_app(|app| {
-            app.active = Some(idx);
+            app.open_menu = Some(idx);
             app.hover = None;
             app.render();
-            let (x0, _) = *app.slots.get(idx)?;
+            let x0 = app.slots.get(idx)?.x0;
             Some((app.build_menu(idx)?, app.origin.0 + x0, app.origin.1))
         })
         .flatten();
         let Some((menu, x, y)) = prepared else { break };
-        // 借用を手放してから表示する。メニュー中も wndproc が結果の反映や再描画を続けるため
-        let (action, switch_to) = menu.track(hwnd, x, y, idx);
-        if let Some(next) = switch_to {
-            idx = next;
-            continue;
+        // 借用を手放してから表示する。TrackPopupMenuEx は自前のメッセージループで wndproc を呼び続けるため
+        match menu.track(hwnd, x, y, idx) {
+            Outcome::SwitchTo(next) => idx = next,
+            Outcome::Chose(action) => {
+                with_app(|app| {
+                    app.open_menu = None;
+                    app.render();
+                    app.run(idx, action);
+                });
+                return;
+            }
+            Outcome::Dismissed => break,
         }
-        if let Some(action) = action {
-            with_app(|app| {
-                app.active = None;
-                app.render();
-                app.run(idx, action);
-            });
-            return;
-        }
-        break;
     }
     with_app(|app| {
-        app.active = None;
+        app.open_menu = None;
         app.hover = app.index_at_screen(cursor_pos());
         app.render();
     });
@@ -499,7 +528,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
                     app.tracking_leave = true;
                 }
                 let x = (lparam.0 & 0xffff) as i16 as i32;
-                let idx = app.slots.iter().position(|&(a, b)| a <= x && x < b);
+                let idx = app.slot_at(x);
                 app.set_hover(idx);
             });
             LRESULT(0)
@@ -513,9 +542,9 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         }
         WM_LBUTTONDOWN | WM_RBUTTONDOWN => {
             let x = (lparam.0 & 0xffff) as i16 as i32;
-            let idx = with_app(|app| app.slots.iter().position(|&(a, b)| a <= x && x < b)).flatten();
+            let idx = with_app(|app| app.slot_at(x)).flatten();
             if let Some(i) = idx {
-                menu_loop(hwnd, i);
+                show_menus_until_closed(hwnd, i);
             }
             LRESULT(0)
         }
@@ -536,11 +565,18 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
     }
 }
 
+fn another_instance_running() -> bool {
+    unsafe { CreateMutexW(None, false, w!("Local\\ledgebar")).is_ok() && GetLastError() == ERROR_ALREADY_EXISTS }
+}
+
+fn stop_plugins() {
+    APP.with(|a| a.borrow_mut().take());
+}
+
 fn main() -> Result<()> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        let _mutex = CreateMutexW(None, false, w!("Local\\ledgebar"))?;
-        if GetLastError() == ERROR_ALREADY_EXISTS {
+        if another_instance_running() {
             return Ok(());
         }
         let dark = is_dark_mode();
@@ -574,8 +610,8 @@ fn main() -> Result<()> {
         )?;
 
         let dir = plugin_dir();
-        ensure_plugin_dir(&dir);
-        shortcut::ensure();
+        create_plugin_dir_with_examples(&dir);
+        shortcut::create_once_then_repoint();
         let (tx, rx) = mpsc::channel();
         let app = App {
             hwnd,
@@ -587,7 +623,7 @@ fn main() -> Result<()> {
             renderer: Renderer::new()?,
             widths: layout::StickyWidths::default(),
             hover: None,
-            active: None,
+            open_menu: None,
             tracking_leave: false,
             cycle: 0,
             next_cycle: Instant::now() + CYCLE,
@@ -596,7 +632,6 @@ fn main() -> Result<()> {
             visible: false,
             origin: (0, 0),
             slots: vec![],
-            keys: vec![],
         };
         APP.with(|a| *a.borrow_mut() = Some(app));
         with_app(|app| {
@@ -610,7 +645,7 @@ fn main() -> Result<()> {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        APP.with(|a| a.borrow_mut().take());
+        stop_plugins();
     }
     Ok(())
 }

@@ -79,7 +79,12 @@ fn parse_params(s: &str) -> Vec<(String, String)> {
     out
 }
 
-pub fn parse_line(raw: &str) -> (usize, Item) {
+pub struct Line {
+    pub depth: usize,
+    pub item: Item,
+}
+
+pub fn parse_line(raw: &str) -> Line {
     let mut line = raw.trim_end_matches(['\r', '\n']);
     let mut depth = 0;
     while line.starts_with("--") && line != "---" {
@@ -87,7 +92,7 @@ pub fn parse_line(raw: &str) -> (usize, Item) {
         depth += 1;
     }
     if line.trim() == "---" {
-        return (depth, Item { separator: true, ..Default::default() });
+        return Line { depth, item: Item { separator: true, ..Default::default() } };
     }
     let (text, params) = match line.split_once('|') {
         Some((t, p)) => (t, parse_params(p)),
@@ -102,12 +107,12 @@ pub fn parse_line(raw: &str) -> (usize, Item) {
             item.text = item.text.chars().take(n - 1).collect::<String>() + "…";
         }
     }
-    (depth, item)
+    Line { depth, item }
 }
 
-fn insert(list: &mut Vec<Item>, depth: usize, item: Item) {
+fn insert_at_deepest_parent(list: &mut Vec<Item>, depth: usize, item: Item) {
     match list.last_mut() {
-        Some(parent) if depth > 0 && !parent.separator => insert(&mut parent.children, depth - 1, item),
+        Some(parent) if depth > 0 && !parent.separator => insert_at_deepest_parent(&mut parent.children, depth - 1, item),
         _ => list.push(item),
     }
 }
@@ -123,11 +128,11 @@ pub fn parse_output(out: &str) -> Output {
             in_body = true;
             continue;
         }
-        let (depth, item) = parse_line(raw);
+        let line = parse_line(raw);
         if in_body {
-            insert(&mut result.body, depth, item);
+            insert_at_deepest_parent(&mut result.body, line.depth, line.item);
         } else {
-            result.header.push(item);
+            result.header.push(line.item);
         }
     }
     result
@@ -180,7 +185,7 @@ mod tests {
 
     #[test]
     fn params_and_length() {
-        let (_, i) = parse_line("Hello world | bash='/x y.sh' param1=a terminal=false length=5");
+        let i = parse_line("Hello world | bash='/x y.sh' param1=a terminal=false length=5").item;
         assert_eq!(i.text, "Hell…");
         assert_eq!(i.param("bash"), Some("/x y.sh"));
         assert_eq!(i.param("param1"), Some("a"));

@@ -34,6 +34,12 @@ impl HitMap {
     }
 }
 
+pub enum Outcome {
+    Chose(Action),
+    SwitchTo(usize),
+    Dismissed,
+}
+
 struct Tracking {
     current: usize,
     switch_to: Option<usize>,
@@ -110,7 +116,7 @@ impl Menu {
         }
     }
 
-    pub fn track(mut self, owner: HWND, x: i32, y: i32, current: usize) -> (Option<Action>, Option<usize>) {
+    pub fn track(mut self, owner: HWND, x: i32, y: i32, current: usize) -> Outcome {
         TRACKING.with(|t| *t.borrow_mut() = Some(Tracking { current, switch_to: None }));
         unsafe {
             let hook = SetWindowsHookExW(WH_MSGFILTER, Some(msg_filter), None, GetCurrentThreadId()).ok();
@@ -124,8 +130,11 @@ impl Menu {
             let _ = PostMessageW(Some(owner), WM_NULL, WPARAM(0), LPARAM(0));
             let _ = DestroyMenu(self.root); // サブメニューもまとめて破棄される
             let switch_to = TRACKING.with(|t| t.borrow_mut().take()).and_then(|t| t.switch_to);
-            let action = self.actions.get_mut(cmd).and_then(Option::take);
-            (action, switch_to)
+            match (switch_to, self.actions.get_mut(cmd).and_then(Option::take)) {
+                (Some(i), _) => Outcome::SwitchTo(i),
+                (None, Some(action)) => Outcome::Chose(action),
+                (None, None) => Outcome::Dismissed,
+            }
         }
     }
 }
@@ -138,13 +147,13 @@ unsafe extern "system" fn msg_filter(code: i32, wparam: WPARAM, lparam: LPARAM) 
             let consumed = TRACKING.with(|t| {
                 let mut t = t.borrow_mut();
                 let Some(t) = t.as_mut() else { return false };
+                let click_on_open_item = hit == Some(t.current) && msg.message != WM_MOUSEMOVE;
                 match hit {
                     Some(i) if i != t.current => {
                         t.switch_to = Some(i);
                         true
                     }
-                    Some(_) if msg.message != WM_MOUSEMOVE => true,
-                    _ => false,
+                    _ => click_on_open_item,
                 }
             });
             if consumed {

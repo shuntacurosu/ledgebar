@@ -10,6 +10,13 @@ use std::time::{Duration, Instant, SystemTime};
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
 const RUN_TIMEOUT: Duration = Duration::from_secs(60);
+const MIN_INTERVAL: Duration = Duration::from_secs(1);
+
+#[derive(Debug, PartialEq)]
+pub enum Schedule {
+    Every(Duration),
+    OnDemand,
+}
 
 pub struct RunResult {
     pub output: Output,
@@ -39,7 +46,11 @@ impl Drop for Plugin {
     }
 }
 
-pub fn interval_from_name(name: &str) -> Option<Duration> {
+pub fn schedule_from_name(name: &str) -> Schedule {
+    interval_in_name(name).map_or(Schedule::OnDemand, |d| Schedule::Every(d.max(MIN_INTERVAL)))
+}
+
+fn interval_in_name(name: &str) -> Option<Duration> {
     let mut parts = name.rsplit('.');
     parts.next()?;
     let spec = parts.next()?;
@@ -53,7 +64,7 @@ pub fn interval_from_name(name: &str) -> Option<Duration> {
         "d" => n * 86_400_000,
         _ => return None,
     };
-    Some(Duration::from_millis(ms.max(1000)))
+    Some(Duration::from_millis(ms))
 }
 
 fn find_in_path(exe: &str) -> Option<PathBuf> {
@@ -210,7 +221,7 @@ pub fn spawn(
     notify: impl Fn() + Send + 'static,
 ) -> Plugin {
     let (tx, rx) = mpsc::channel();
-    let interval = path.file_name().and_then(|n| n.to_str()).and_then(interval_from_name);
+    let schedule = schedule_from_name(path.file_name().and_then(|n| n.to_str()).unwrap_or(""));
     let p = path.clone();
     std::thread::spawn(move || {
         loop {
@@ -219,9 +230,9 @@ pub fn spawn(
                 return;
             }
             notify();
-            let cmd = match interval {
-                Some(d) => rx.recv_timeout(d),
-                None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            let cmd = match schedule {
+                Schedule::Every(d) => rx.recv_timeout(d),
+                Schedule::OnDemand => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
             };
             match cmd {
                 Ok(Cmd::Refresh) | Err(RecvTimeoutError::Timeout) => {}
@@ -230,6 +241,10 @@ pub fn spawn(
         }
     });
     Plugin { path, tx }
+}
+
+fn is_script(path: &Path) -> bool {
+    path.extension().is_some() && ext(path) != "exe"
 }
 
 pub fn run_shell_action(params: &[(String, String)], cwd: &Path, dark: bool) {
@@ -242,7 +257,7 @@ pub fn run_shell_action(params: &[(String, String)], cwd: &Path, dark: bool) {
     args.sort_by_key(|(n, _)| *n);
     let exe_path = Path::new(exe);
     let mut cmd = match command_for(exe_path) {
-        Ok(c) if exe_path.extension().is_some() && ext(exe_path) != "exe" => c,
+        Ok(c) if is_script(exe_path) => c,
         _ => Command::new(exe),
     };
     cmd.args(args.iter().map(|(_, v)| *v)).current_dir(cwd);
@@ -258,10 +273,10 @@ mod tests {
 
     #[test]
     fn intervals() {
-        assert_eq!(interval_from_name("a.5m.sh"), Some(Duration::from_secs(300)));
-        assert_eq!(interval_from_name("a.b.10s.py"), Some(Duration::from_secs(10)));
-        assert_eq!(interval_from_name("a.500ms.sh"), Some(Duration::from_secs(1)));
-        assert_eq!(interval_from_name("a.sh"), None);
-        assert_eq!(interval_from_name("a.x.sh"), None);
+        assert_eq!(schedule_from_name("a.5m.sh"), Schedule::Every(Duration::from_secs(300)));
+        assert_eq!(schedule_from_name("a.b.10s.py"), Schedule::Every(Duration::from_secs(10)));
+        assert_eq!(schedule_from_name("a.500ms.sh"), Schedule::Every(MIN_INTERVAL));
+        assert_eq!(schedule_from_name("a.sh"), Schedule::OnDemand);
+        assert_eq!(schedule_from_name("a.x.sh"), Schedule::OnDemand);
     }
 }
