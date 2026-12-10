@@ -14,7 +14,9 @@ cargo test                     # パーサー、更新間隔、自動起動の�
 python scripts/check-repo.py   # 公開してはいけないファイル（キャッシュ、plugins/、他人のプラグイン）が追跡されていないか
 $env:LEDGEBAR_PLUGINS = "$PWD\plugins"; .\target\release\ledgebar.exe   # 開発用の個人フォルダ plugins\（コミットされない）を使う
 python scripts/record-demo.py  # docs/demo.gif を撮り直す（Ledgebar 起動中、約 15 秒マウスを動かす）
-python scripts/package-manifests.py <version>   # リリース後に winget のマニフェストを生成
+python scripts/bump-version.py <version>         # バージョンを上げる唯一の手段（Cargo.toml だけが版数の置き場所）
+python scripts/package-manifests.py              # リリース後に winget のマニフェストを生成（版数と AppId は自動で読む）
+python -m unittest discover -s scripts -p "test_*.py"   # スクリプトのテスト（CI でも実行）
 uv run --with pillow scripts/make-icon.py        # assets/ledgebar.ico と docs/icon.png を描き直す
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=<version> installer\ledgebar.iss   # target\installer\ledgebar-setup.exe
 ```

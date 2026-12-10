@@ -1,6 +1,7 @@
 """Generate the winget manifests for a published release.
 
 Usage:
+    python scripts/package-manifests.py            # version from Cargo.toml
     python scripts/package-manifests.py 0.1.1
 
 Downloads the installer (ledgebar-setup.exe) from the GitHub release v<version>, hashes it, and writes
@@ -11,7 +12,9 @@ and winget rejects a hash that doesn't match the download.
 """
 
 import hashlib
+import re
 import subprocess
+import tomllib
 import sys
 import urllib.request
 from datetime import date
@@ -22,8 +25,19 @@ ROOT = Path(__file__).resolve().parent.parent
 DESCRIPTION = "Put any script's output on your Windows taskbar. Runs xbar plugins on Windows 10/11."
 WINGET_ID = "shuntacurosu.Ledgebar"
 MANIFEST_VERSION = "1.28.0"  # winget-pkgs の PR テンプレートが指定するスキーマ
-# installer/ledgebar.iss の AppId。winget はこれで「設定 → アプリ」の登録と結びつけ、アップグレードを判定する
-PRODUCT_CODE = "{6E090AF2-A38F-41B4-BFE4-A50CA5E44C0F}_is1"
+
+
+def product_code() -> str:
+    """Inno Setup の ProductCode ({AppId}_is1)。AppId は installer/ledgebar.iss だけに書く"""
+    iss = (ROOT / "installer" / "ledgebar.iss").read_text(encoding="utf-8")
+    m = re.search(r"^AppId=\{\{([0-9A-Fa-f-]{36})\}", iss, re.M)
+    if not m:
+        raise SystemExit("AppId={{GUID} not found in installer/ledgebar.iss")
+    return "{" + m.group(1).upper() + "}_is1"
+
+
+def cargo_version() -> str:
+    return tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
 
 
 def asset_url(version: str) -> str:
@@ -70,7 +84,7 @@ InstallerLocale: en-US
 InstallerType: inno
 Scope: user
 UpgradeBehavior: install
-ProductCode: '{PRODUCT_CODE}'
+ProductCode: '{product_code()}'
 ReleaseDate: {released}
 Installers:
 - Architecture: x64
@@ -114,9 +128,9 @@ ManifestVersion: {MANIFEST_VERSION}
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
+    if len(sys.argv) > 2:
         sys.exit(__doc__)
-    version = sys.argv[1].removeprefix("v")
+    version = sys.argv[1].removeprefix("v") if len(sys.argv) == 2 else cargo_version()
     url = asset_url(version)
     print(f"hashing {url}")
     sha = sha256_of(url)
