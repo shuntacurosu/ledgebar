@@ -3,7 +3,7 @@
 Usage:
     python scripts/package-manifests.py 0.1.1
 
-Downloads ledgebar.exe from the GitHub release v<version>, hashes it, and writes
+Downloads the installer (ledgebar-setup.exe) from the GitHub release v<version>, hashes it, and writes
     packaging/winget/manifests/s/shuntacurosu/Ledgebar/<ver>/   (copy to microsoft/winget-pkgs)
 
 The hash comes from the published asset, not from a local build. A local rebuild isn't byte-identical,
@@ -21,11 +21,15 @@ REPO = "shuntacurosu/ledgebar"
 ROOT = Path(__file__).resolve().parent.parent
 DESCRIPTION = "Put any script's output on your Windows taskbar. Runs xbar plugins on Windows 10/11."
 WINGET_ID = "shuntacurosu.Ledgebar"
-MANIFEST_VERSION = "1.12.0"
+MANIFEST_VERSION = "1.28.0"  # winget-pkgs の PR テンプレートが指定するスキーマ
+# installer/ledgebar.iss の AppId。winget はこれで「設定 → アプリ」の登録と結びつけ、アップグレードを判定する
+PRODUCT_CODE = "{6E090AF2-A38F-41B4-BFE4-A50CA5E44C0F}_is1"
 
 
 def asset_url(version: str) -> str:
-    return f"https://github.com/{REPO}/releases/download/v{version}/ledgebar.exe"
+    # portable の exe ではなくインストーラーを登録する。portable だと winget uninstall が
+    # アプリの作ったショートカットや Start at Login のレジストリ値を消せない
+    return f"https://github.com/{REPO}/releases/download/v{version}/ledgebar-setup.exe"
 
 
 def sha256_of(url: str) -> str:
@@ -62,9 +66,11 @@ ManifestVersion: {MANIFEST_VERSION}
 
 PackageIdentifier: {WINGET_ID}
 PackageVersion: {version}
-InstallerType: portable
-Commands:
-- ledgebar
+InstallerLocale: en-US
+InstallerType: inno
+Scope: user
+UpgradeBehavior: install
+ProductCode: '{PRODUCT_CODE}'
 ReleaseDate: {released}
 Installers:
 - Architecture: x64

@@ -49,9 +49,13 @@ Ledgebar is an **independent, unofficial project**. It is not affiliated with or
 
 ## Quick start
 
-Download **`ledgebar.exe`** (about 400 KB, Windows 10 and 11) from [Releases](../../releases/latest) and run it. The exe isn't code-signed yet, so SmartScreen may warn you. Click **More info → Run anyway**.
+Download **[`ledgebar-setup.exe`](../../releases/latest/download/ledgebar-setup.exe)** and run it. It runs on Windows 10 and 11 and installs for your account only, so no admin rights are needed. The installer isn't code-signed yet, so SmartScreen may warn you. Click **More info → Run anyway**.
 
-Two example plugins appear next to the clock: today's Claude Code token usage and CPU/RAM. Click any item for its menu. Choose **Start at Login** there to have Ledgebar start with Windows, and **Quit Ledgebar** to stop it.
+Two example plugins appear next to the clock: today's Claude Code token usage and CPU/RAM. Click any item for its menu. Choose **Start at Login** there to turn starting with Windows on or off, and **Quit Ledgebar** to stop it. After quitting, press the Windows key and type *Ledgebar* to bring it back.
+
+To uninstall, use **Settings → Apps**. It removes Ledgebar, its Start Menu shortcut and the Start at Login entry. Your plugins in `%APPDATA%\Ledgebar\plugins` are kept.
+
+Prefer no installer? [`ledgebar.exe`](../../releases/latest/download/ledgebar.exe) (about 400 KB) runs on its own too.
 
 Your plugins live in **`%APPDATA%\Ledgebar\plugins`**. The folder is created on first run. If you'd rather keep everything together (on a USB stick, say), create a `plugins` folder next to `ledgebar.exe` and Ledgebar uses that instead.
 

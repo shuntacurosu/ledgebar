@@ -7,3 +7,4 @@ plugins/*
 *.stackdump
 /target
 assets/_preview.png
+__pycache__/

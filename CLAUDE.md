@@ -15,6 +15,7 @@ $env:LEDGEBAR_PLUGINS = "$PWD\plugins"; .\target\release\ledgebar.exe   # 開発
 python scripts/record-demo.py  # docs/demo.gif を撮り直す（Ledgebar 起動中、約 15 秒マウスを動かす）
 python scripts/package-manifests.py <version>   # リリース後に winget のマニフェストを生成
 uv run --with pillow scripts/make-icon.py        # assets/ledgebar.ico と docs/icon.png を描き直す
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=<version> installer\ledgebar.iss   # target\installer\ledgebar-setup.exe
 ```
 
 起動中の exe はロックされていて `cargo build --release` が失敗するので、先に止める（メニュー → Quit Ledgebar）。
@@ -31,7 +32,10 @@ uv run --with pillow scripts/make-icon.py        # assets/ledgebar.ico と docs/
 - `plugins/`  同梱サンプル 2 本だけを追跡（exe にも埋め込まれ、初回起動で書き出す）
 - `src/shortcut.rs`  スタートメニューのショートカット（Quit 後に Windows キーの検索で戻れるように）
 - `build.rs`  アイコンとバージョン情報（製品名、バージョン、著作権）を exe に埋め込む。バージョンは Cargo.toml から取る
-- `packaging/winget/`  microsoft/winget-pkgs へ出すマニフェスト。**インストールは winget 前提**（Scoop はやらない）
+- `installer/ledgebar.iss`  Inno Setup のインストーラー（ユーザー単位、管理者不要）。アンインストールで
+  exe・ショートカット・Run キー・`HKCU\Software\Ledgebar` を消し、プラグインは残す。AppId は絶対に変えない
+- `packaging/winget/`  microsoft/winget-pkgs へ出すマニフェスト（InstallerType: inno）。**インストールは winget 前提**
+  （Scoop はやらない）。portable にしないのは、winget uninstall がアプリの作った物を消せないため
 
 ## 守ること
 
