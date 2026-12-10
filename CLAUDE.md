@@ -12,6 +12,7 @@ Windows のトレイアイコンは文字を出せないので、タスクバー
 
 ```powershell
 cargo test --locked; cargo build --release --locked
+git config core.hooksPath .githooks                       # clone 後に 1 回。commit 前に CI の test ジョブと同じ検査が走る
 python scripts/check-repo.py                              # 公開してはいけないファイルが追跡されていないか
 python -m unittest discover -s scripts -p "test_*.py"     # スクリプトのテスト
 pwsh scripts/build-installer.ps1; pwsh scripts/test-installer.ps1   # インストーラーを作り、往復して検査
@@ -35,6 +36,7 @@ uv run --with pillow scripts/make-icon.py                 # assets/ledgebar.ico 
 |---|---|
 | match の腕に未 import の定数を書かない（何にでも一致する変数になる） | `main.rs` の `#![deny(unreachable_patterns, non_snake_case)]` |
 | 警告を残さない | `.cargo/config.toml`（ローカルと CI） |
+| CI で落ちるものをコミットしない（テストの失敗を `;` でつないだ commit が素通りした） | `.githooks/pre-commit`（`core.hooksPath`） |
 | キャッシュ・クラッシュダンプ・`plugins/`・他人のプラグインをコミットしない | `scripts/check-repo.py`（CI） |
 | 同梱サンプルの一覧を手で書かない | `build.rs` が `examples/plugins/` を自動で埋め込む |
 | 版数を手で書き換えない（windows クレートの `0.101` を巻き込んだ） | `scripts/bump-version.py` とそのテスト、release.yml のタグと版数の照合 |
