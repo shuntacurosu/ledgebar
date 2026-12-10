@@ -13,6 +13,7 @@ mod parse;
 mod plugin;
 mod render;
 mod shortcut;
+mod vars;
 
 use menu::{Action, HITMAP, HitMap, Menu, Outcome};
 use plugin::{Plugin, RunResult};
@@ -439,7 +440,9 @@ impl App {
                 if let Some(href) = get("href") {
                     open_url(&href);
                 }
-                plugin::run_shell_action(&params, &self.dir, self.dark);
+                if let Some(e) = self.entries.get(&key) {
+                    plugin::run_shell_action(&params, &e.plugin.path, self.dark);
+                }
                 if get("refresh").as_deref() == Some("true") {
                     if let Some(e) = self.entries.get(&key) {
                         e.plugin.refresh();

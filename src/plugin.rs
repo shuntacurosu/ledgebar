@@ -152,9 +152,10 @@ fn command_for(path: &Path) -> Result<Command, String> {
     Ok(cmd)
 }
 
-pub fn plugin_env(cmd: &mut Command, dark: bool) {
+fn plugin_env(cmd: &mut Command, plugin: &Path, dark: bool) {
     let dark = if dark { "true" } else { "false" };
-    cmd.env("XBARDarkMode", dark)
+    cmd.envs(crate::vars::env_for(plugin))
+        .env("XBARDarkMode", dark)
         .env("BitBarDarkMode", dark)
         .env("PYTHONIOENCODING", "utf-8")
         .env("PYTHONUTF8", "1");
@@ -174,7 +175,7 @@ pub fn run_once(path: &Path, dark: bool) -> RunResult {
         Ok(c) => c,
         Err(e) => return fail(e),
     };
-    plugin_env(&mut cmd, dark);
+    plugin_env(&mut cmd, path, dark);
     cmd.current_dir(path.parent().unwrap_or(Path::new(".")))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -247,7 +248,7 @@ fn is_script(path: &Path) -> bool {
     path.extension().is_some() && ext(path) != "exe"
 }
 
-pub fn run_shell_action(params: &[(String, String)], cwd: &Path, dark: bool) {
+pub fn run_shell_action(params: &[(String, String)], plugin: &Path, dark: bool) {
     let get = |k: &str| params.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.as_str());
     let Some(exe) = get("shell").or(get("bash")) else { return };
     let mut args: Vec<(u32, &str)> = params
@@ -260,8 +261,8 @@ pub fn run_shell_action(params: &[(String, String)], cwd: &Path, dark: bool) {
         Ok(c) if is_script(exe_path) => c,
         _ => Command::new(exe),
     };
-    cmd.args(args.iter().map(|(_, v)| *v)).current_dir(cwd);
-    plugin_env(&mut cmd, dark);
+    cmd.args(args.iter().map(|(_, v)| *v)).current_dir(plugin.parent().unwrap_or(Path::new(".")));
+    plugin_env(&mut cmd, plugin, dark);
     let terminal = get("terminal") != Some("false");
     cmd.creation_flags(if terminal { CREATE_NEW_CONSOLE } else { CREATE_NO_WINDOW });
     let _ = cmd.spawn();

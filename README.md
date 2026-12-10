@@ -81,6 +81,14 @@ cargo build --release   # target\release\ledgebar.exe
 
 Many plugins only call an API and print the result, so they run as they are. Plugins that rely on macOS-only tools such as `osascript`, `pmset` or `defaults` won't work. In our rough count, about two thirds of xbar-plugins don't use any of them.
 
+Some plugins have settings, declared as `<xbar.var>` lines (an API key, a currency). Ledgebar passes their defaults to the plugin. To change one, put a JSON file next to the plugin, named like xbar names it: for `prices.5m.sh`, `prices.5m.sh.vars.json` with
+
+```json
+{ "VAR_CURRENCY": "EUR" }
+```
+
+There is no settings window yet.
+
 > Ledgebar doesn't bundle plugins from xbar-plugins. Each one belongs to its author, so please get them from the source.
 
 ## Writing a plugin
@@ -129,6 +137,7 @@ You only need an interpreter for the plugins that use it. Ledgebar itself needs 
 | `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | `<xbar.var>` settings UI |
 | `color` (taskbar text), `length`, `trim`, `disabled` | `color` on menu items, plugin browser / installer |
 | `XBARDarkMode` / `BitBarDarkMode` env vars | Multiple monitors, auto-hide taskbar |
+| `<xbar.var>` defaults and `.vars.json` values | |
 
 Something you rely on is missing? Please [open an issue](../../issues). Plugin compatibility is the top priority.
 
