@@ -28,9 +28,10 @@ Windows users have asked for it [since 2021](https://github.com/matryer/xbar/iss
 ```
 
 - **Text, not icons.** You see the numbers without clicking anything.
-- **Your xbar plugins, unchanged.** Bash, Python, Node, Ruby, and now PowerShell.
+- **Your xbar plugins, unchanged.** Bash, Python, Node, Ruby, plus PowerShell and batch files.
 - **Menus that feel native.** These are real Win32 menus with Windows 11 dark mode. As on a Mac menu bar, you can slide the mouse from one item to the next to switch menus.
 - **Nothing gets hacked into Explorer.** There is no DLL injection and no taskbar patching. Ledgebar is a separate window that stays above the taskbar.
+- **One tiny exe.** It's written in Rust, about 400 KB, and needs no runtime. Text is drawn with DirectWrite, so color emoji work.
 
 ## 🙏 Standing on the shoulders of xbar
 
@@ -46,26 +47,31 @@ Ledgebar is an **independent, unofficial project**. It is not affiliated with or
 
 ## Quick start
 
-Requirements:
+1. Download **`ledgebar.exe`** from [Releases](../../releases/latest). It runs on Windows 10 and 11.
+2. Run it. The exe isn't code-signed yet, so SmartScreen may warn you. Click **More info → Run anyway**.
 
-- Windows 10 or 11
-- [Python](https://www.python.org/downloads/) 3.10 or newer (standard library only, nothing to `pip install`)
-- [Git for Windows](https://gitforwindows.org/), only if you want to run `.sh` plugins
+Two example plugins appear next to the clock: today's Claude Code token usage and CPU/RAM. Click any item for its menu. To stop Ledgebar, click any item and choose **Quit Ledgebar**.
+
+Your plugins live in **`%APPDATA%\Ledgebar\plugins`**. The folder is created on first run. If you'd rather keep everything together (on a USB stick, say), create a `plugins` folder next to `ledgebar.exe` and Ledgebar uses that instead.
+
+To start Ledgebar with Windows, press <kbd>Win</kbd>+<kbd>R</kbd>, type `shell:startup`, and put a shortcut to `ledgebar.exe` in that folder.
+
+<details>
+<summary>Build from source</summary>
+
+You need [Rust](https://rustup.rs/) and the MSVC build tools.
 
 ```powershell
 git clone https://github.com/shuntacurosu/ledgebar
 cd ledgebar
-pythonw ledgebar.py
+cargo build --release   # target\release\ledgebar.exe
 ```
-
-Two example plugins appear next to the clock: today's Claude Code token usage and CPU/RAM. Click any item for its menu. To stop Ledgebar, click any item and choose **Quit**.
-
-To start Ledgebar with Windows, press <kbd>Win</kbd>+<kbd>R</kbd>, type `shell:startup`, and put a shortcut to `pythonw ledgebar.py` in that folder.
+</details>
 
 ## Using xbar plugins
 
 1. Find a plugin on **[xbarapp.com](https://xbarapp.com/docs/plugins/)** or in **[xbar-plugins](https://github.com/matryer/xbar-plugins)**.
-2. Drop the file into `plugins\`. Keep its name: `ethusd.1m.sh` means "run every minute".
+2. Drop the file into your plugin folder (**Open Plugin Folder** in any menu). Keep its name: `ethusd.1m.sh` means "run every minute".
 3. That's it. Ledgebar checks the folder every few seconds.
 
 Many plugins only call an API and print the result, so they run as they are. Plugins that rely on macOS-only tools such as `osascript`, `pmset` or `defaults` won't work. In our rough count, about two thirds of xbar-plugins don't use any of them.
@@ -98,11 +104,14 @@ if ($b) { "🔋 $($b.EstimatedChargeRemaining)%" } else { '🔌 AC' }
 
 | Extension | Runs with |
 |---|---|
-| `.sh` `.bash` `.zsh` | Git for Windows `bash` |
-| `.py` | the same Python that runs Ledgebar |
-| `.ps1` | PowerShell 7 (`pwsh`) |
+| `.sh` `.bash` `.zsh` | `bash` from [Git for Windows](https://gitforwindows.org/) |
+| `.py` | `python` (or `py`) on your PATH |
+| `.ps1` | PowerShell 7 (`pwsh`), or the built-in Windows PowerShell if it isn't installed |
 | `.js` | `node` |
 | `.rb` | `ruby` |
+| `.bat` `.cmd` `.exe` | Windows itself |
+
+You only need an interpreter for the plugins that use it. Ledgebar itself needs nothing.
 
 ## Compatibility
 
@@ -110,6 +119,7 @@ if ($b) { "🔋 $($b.EstimatedChargeRemaining)%" } else { '🔌 AC' }
 |---|---|
 | Refresh interval in the filename (`ms` `s` `m` `h` `d`) | `image=` / `templateImage=` |
 | Multi-line titles, cycled | `:emoji:` shortcodes, ANSI colors |
+| Color emoji (DirectWrite) | |
 | `---` menu, `--` submenus, separators | `font=` / `size=`, `alternate=` |
 | `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | `<xbar.var>` settings UI |
 | `color` (taskbar text), `length`, `trim`, `disabled` | `color` on menu items, plugin browser / installer |
@@ -122,16 +132,18 @@ Something you rely on is missing? Please [open an issue](../../issues). Plugin c
 Windows has three obstacles here. These are the workarounds, in short:
 
 1. **No text in the tray, so there's a window above the taskbar instead.** Ledgebar sets the taskbar as the *owner* of its window. Windows always keeps an owned window above its owner, so Ledgebar stays visible even when you click the taskbar. Explorer isn't modified at all.
-2. **Transparency without losing the mouse.** A color-keyed transparent window lets clicks fall through its transparent pixels. Hover and click would only work on the letters themselves. Ledgebar therefore draws on one window and places a second one on top that is 1% opaque, which is invisible but receives every mouse event.
-3. **Menus that behave like a menu bar.** A Win32 popup menu blocks until it closes and swallows the first click outside it. A thread-local message hook watches the mouse while a menu is open. When the mouse slides to another item, Ledgebar switches menus, and it keeps refreshing the taskbar in the meantime.
+2. **Transparency without losing the mouse.** Fully transparent pixels let clicks fall through to the taskbar, so hover and click would only work on the letters themselves. Ledgebar draws with Direct2D into a per-pixel-alpha layered window and paints the background at alpha 1/255. It still looks transparent, but every pixel receives the mouse.
+3. **Menus that behave like a menu bar.** A Win32 popup menu blocks until it closes and swallows the first click outside it. A thread-local message hook watches the mouse while a menu is open. When the mouse slides to another item, Ledgebar switches menus. Plugins keep updating on the taskbar while a menu is open.
 
 Ledgebar also hides itself when a full-screen app is in front, so it won't cover your games or videos.
 
 ## Roadmap
 
-- [ ] Single `.exe`, no Python required
+- [x] Single `.exe`, no runtime required
+- [x] Color emoji
 - [ ] Auto-hide and left-aligned taskbars, multiple monitors
-- [ ] Color emoji and `image=` support
+- [ ] `image=` support
+- [ ] Code signing
 - [ ] `<xbar.var>` settings UI
 - [ ] Browse and install plugins from xbar-plugins
 

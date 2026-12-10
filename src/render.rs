@@ -1,0 +1,200 @@
+//! タスクバー上の帯を描く。
+//!
+//! 色キー透過のウィンドウは透明部分がマウスも素通りさせてしまい、文字の上でしか反応しない。
+//! 画素ごとのアルファを持つ layered ウィンドウ (UpdateLayeredWindow) に Direct2D で描き、
+//! 背景はアルファ 1/255 で塗る。見た目は透明のまま、全面でマウスを受け取れる。
+//! DirectWrite なのでカラー絵文字も描ける。
+
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Direct2D::Common::*;
+use windows::Win32::Graphics::Direct2D::*;
+use windows::Win32::Graphics::DirectWrite::*;
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::*;
+
+pub const FONT_FAMILY: PCWSTR = w!("Segoe UI");
+pub const FONT_PX: f32 = 13.0; // 96 DPI 時
+pub const PAD_PX: f32 = 10.0; // 文字の左右の余白
+const INSET_PX: f32 = 4.0; // ホバー背景の上下の余白 (タスクバーのボタンと同じく少し内側)
+const RADIUS_PX: f32 = 4.0;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Bg {
+    None,
+    Hover,
+    Pressed,
+}
+
+pub struct Cell<'a> {
+    pub text: &'a str,
+    pub color: (u8, u8, u8),
+    pub x0: f32,
+    pub x1: f32,
+    pub bg: Bg,
+}
+
+pub struct Renderer {
+    d2d: ID2D1Factory,
+    dw: IDWriteFactory,
+    format: Option<(f32, IDWriteTextFormat)>,
+}
+
+fn rgba(r: u8, g: u8, b: u8, a: f32) -> D2D1_COLOR_F {
+    D2D1_COLOR_F { r: r as f32 / 255.0, g: g as f32 / 255.0, b: b as f32 / 255.0, a }
+}
+
+impl Renderer {
+    pub fn new() -> Result<Self> {
+        unsafe {
+            let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
+            let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+            Ok(Self { d2d, dw, format: None })
+        }
+    }
+
+    fn format(&mut self, scale: f32) -> Result<IDWriteTextFormat> {
+        if let Some((s, f)) = &self.format {
+            if *s == scale {
+                return Ok(f.clone());
+            }
+        }
+        let f = unsafe {
+            let f = self.dw.CreateTextFormat(
+                FONT_FAMILY,
+                None,
+                DWRITE_FONT_WEIGHT_NORMAL,
+                DWRITE_FONT_STYLE_NORMAL,
+                DWRITE_FONT_STRETCH_NORMAL,
+                FONT_PX * scale,
+                w!(""),
+            )?;
+            f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+            f.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
+            f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
+            f
+        };
+        self.format = Some((scale, f.clone()));
+        Ok(f)
+    }
+
+    fn layout(&mut self, text: &str, w: f32, h: f32, scale: f32) -> Result<IDWriteTextLayout> {
+        let f = self.format(scale)?;
+        let wide: Vec<u16> = text.encode_utf16().collect();
+        unsafe { self.dw.CreateTextLayout(&wide, &f, w, h) }
+    }
+
+    /// 文字列の描画幅 (物理ピクセル)
+    pub fn measure(&mut self, text: &str, scale: f32) -> f32 {
+        self.layout(text, 10_000.0, 100.0, scale)
+            .and_then(|l| unsafe {
+                let mut m = DWRITE_TEXT_METRICS::default();
+                l.GetMetrics(&mut m)?;
+                Ok(m.widthIncludingTrailingWhitespace)
+            })
+            .unwrap_or(text.chars().count() as f32 * 7.0 * scale)
+    }
+
+    /// 帯を描いて、ウィンドウの位置・大きさ・中身を一度に更新する
+    pub fn draw(
+        &mut self,
+        hwnd: HWND,
+        pos: (i32, i32),
+        size: (i32, i32),
+        cells: &[Cell],
+        dark: bool,
+        scale: f32,
+    ) -> Result<()> {
+        let (w, h) = (size.0.max(1), size.1.max(1));
+        unsafe {
+            let mem = CreateCompatibleDC(None);
+            let bmi = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: w,
+                    biHeight: -h, // トップダウン
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let mut bits = std::ptr::null_mut();
+            let bmp = CreateDIBSection(Some(mem), &bmi, DIB_RGB_COLORS, &mut bits, None, 0)?;
+            let old = SelectObject(mem, bmp.into());
+
+            let props = D2D1_RENDER_TARGET_PROPERTIES {
+                r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                pixelFormat: D2D1_PIXEL_FORMAT {
+                    format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                ..Default::default()
+            };
+            let rt = self.d2d.CreateDCRenderTarget(&props)?;
+            rt.BindDC(mem, &RECT { left: 0, top: 0, right: w, bottom: h })?;
+            // 透明背景に ClearType は使えない (色付きの縁が出る) のでグレースケールにする
+            rt.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+            rt.BeginDraw();
+            rt.Clear(Some(&D2D1_COLOR_F { r: 0.0, g: 0.0, b: 0.0, a: 1.0 / 255.0 }));
+
+            let (fg_hover, fg_pressed) = if dark {
+                (rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.055))
+            } else {
+                (rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0.045))
+            };
+            for c in cells {
+                let fill = match c.bg {
+                    Bg::None => None,
+                    Bg::Hover => Some(fg_hover),
+                    Bg::Pressed => Some(fg_pressed),
+                };
+                if let Some(color) = fill {
+                    let brush = rt.CreateSolidColorBrush(&color, None)?;
+                    let inset = INSET_PX * scale;
+                    let rr = D2D1_ROUNDED_RECT {
+                        rect: D2D_RECT_F { left: c.x0 + 1.0, top: inset, right: c.x1 - 1.0, bottom: h as f32 - inset },
+                        radiusX: RADIUS_PX * scale,
+                        radiusY: RADIUS_PX * scale,
+                    };
+                    rt.FillRoundedRectangle(&rr, &brush);
+                }
+                let layout = self.layout(c.text, c.x1 - c.x0, h as f32, scale)?;
+                let brush = rt.CreateSolidColorBrush(&rgba(c.color.0, c.color.1, c.color.2, 1.0), None)?;
+                rt.DrawTextLayout(
+                    windows_numerics::Vector2 { x: c.x0, y: 0.0 },
+                    &layout,
+                    &brush,
+                    D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                );
+            }
+            rt.EndDraw(None, None)?;
+
+            let blend = BLENDFUNCTION {
+                BlendOp: AC_SRC_OVER as u8,
+                BlendFlags: 0,
+                SourceConstantAlpha: 255,
+                AlphaFormat: AC_SRC_ALPHA as u8,
+            };
+            let res = UpdateLayeredWindow(
+                hwnd,
+                None,
+                Some(&POINT { x: pos.0, y: pos.1 }),
+                Some(&SIZE { cx: w, cy: h }),
+                Some(mem),
+                Some(&POINT { x: 0, y: 0 }),
+                COLORREF(0),
+                Some(&blend),
+                ULW_ALPHA,
+            );
+            SelectObject(mem, old);
+            let _ = DeleteObject(bmp.into());
+            let _ = DeleteDC(mem);
+            res
+        }
+    }
+}

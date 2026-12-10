@@ -1,0 +1,157 @@
+//! Win32 のポップアップメニュー。
+//!
+//! TrackPopupMenuEx は閉じるまで戻らず、外側の 1 回目のクリックを「閉じる」ために消費する。
+//! そのままだと隣の項目を押しても 1 回目は閉じるだけになる。メニュー中のマウスを
+//! WH_MSGFILTER フックで覗き、別の項目に乗ったら EndMenu して切り替える (Mac のメニューバーと同じ)。
+
+use crate::parse::Item;
+use std::cell::RefCell;
+use windows::Win32::Foundation::*;
+use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::*;
+
+pub enum Action {
+    Plugin(Vec<(String, String)>),
+    Refresh,
+    OpenFolder,
+    Quit,
+}
+
+/// フックから参照する、帯上の各項目の画面座標
+pub struct HitMap {
+    pub left: i32,
+    pub top: i32,
+    pub height: i32,
+    pub slots: Vec<(i32, i32)>,
+}
+
+impl HitMap {
+    pub fn hit(&self, x: i32, y: i32) -> Option<usize> {
+        if y < self.top || y >= self.top + self.height {
+            return None;
+        }
+        let x = x - self.left;
+        self.slots.iter().position(|&(a, b)| a <= x && x < b)
+    }
+}
+
+struct Tracking {
+    current: usize,
+    switch_to: Option<usize>,
+}
+
+thread_local! {
+    pub static HITMAP: RefCell<HitMap> = RefCell::new(HitMap { left: 0, top: 0, height: 0, slots: vec![] });
+    static TRACKING: RefCell<Option<Tracking>> = const { RefCell::new(None) };
+}
+
+pub struct Menu {
+    root: HMENU,
+    actions: Vec<Option<Action>>,
+}
+
+fn wide(s: &str) -> Vec<u16> {
+    // & はアクセラレータ記号として食われるので二重にする
+    s.replace('&', "&&").encode_utf16().chain(Some(0)).collect()
+}
+
+impl Menu {
+    pub fn new() -> Self {
+        Self { root: unsafe { CreatePopupMenu().unwrap_or_default() }, actions: vec![None] }
+    }
+
+    pub fn root(&self) -> HMENU {
+        self.root
+    }
+
+    pub fn add(&mut self, menu: HMENU, label: &str, action: Option<Action>, disabled: bool) {
+        let id = self.actions.len();
+        self.actions.push(action);
+        let flags = if disabled { MF_STRING | MF_GRAYED } else { MF_STRING };
+        let w = wide(label);
+        unsafe {
+            let _ = AppendMenuW(menu, flags, id, PCWSTR(w.as_ptr()));
+        }
+    }
+
+    pub fn separator(&mut self, menu: HMENU) {
+        unsafe {
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+        }
+    }
+
+    pub fn submenu(&mut self, menu: HMENU, label: &str) -> HMENU {
+        let w = wide(label);
+        unsafe {
+            let sub = CreatePopupMenu().unwrap_or_default();
+            let _ = AppendMenuW(menu, MF_POPUP, sub.0 as usize, PCWSTR(w.as_ptr()));
+            sub
+        }
+    }
+
+    /// プラグイン出力の本体部分をメニューにする
+    pub fn fill(&mut self, menu: HMENU, items: &[Item]) {
+        for it in items {
+            if it.separator {
+                self.separator(menu);
+            } else if !it.children.is_empty() {
+                let sub = self.submenu(menu, &it.text);
+                self.fill(sub, &it.children);
+            } else {
+                let actionable = ["href", "bash", "shell", "refresh"].iter().any(|k| it.param(k).is_some());
+                let action = actionable.then(|| Action::Plugin(it.params.clone()));
+                self.add(menu, &it.text, action, it.param("disabled") == Some("true"));
+            }
+        }
+    }
+
+    /// メニューを出す。(選ばれた動作, 切り替え先の項目) を返す
+    pub fn track(mut self, owner: HWND, x: i32, y: i32, current: usize) -> (Option<Action>, Option<usize>) {
+        TRACKING.with(|t| *t.borrow_mut() = Some(Tracking { current, switch_to: None }));
+        unsafe {
+            let hook = SetWindowsHookExW(WH_MSGFILTER, Some(msg_filter), None, GetCurrentThreadId()).ok();
+            // 前面化しておかないと、メニュー外をクリックしても閉じない (TrackPopupMenu の既知の挙動)
+            let _ = SetForegroundWindow(owner);
+            let flags = TPM_RETURNCMD | TPM_BOTTOMALIGN | TPM_LEFTALIGN | TPM_NONOTIFY;
+            let cmd = TrackPopupMenuEx(self.root, flags.0, x, y, owner, None).0 as usize;
+            if let Some(h) = hook {
+                let _ = UnhookWindowsHookEx(h);
+            }
+            let _ = PostMessageW(Some(owner), WM_NULL, WPARAM(0), LPARAM(0));
+            let _ = DestroyMenu(self.root); // サブメニューもまとめて破棄される
+            let switch_to = TRACKING.with(|t| t.borrow_mut().take()).and_then(|t| t.switch_to);
+            let action = self.actions.get_mut(cmd).and_then(Option::take);
+            (action, switch_to)
+        }
+    }
+}
+
+unsafe extern "system" fn msg_filter(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == MSGF_MENU as i32 {
+        let msg = unsafe { &*(lparam.0 as *const MSG) };
+        if matches!(msg.message, WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_RBUTTONDOWN) {
+            let hit = HITMAP.with(|h| h.borrow().hit(msg.pt.x, msg.pt.y));
+            let consumed = TRACKING.with(|t| {
+                let mut t = t.borrow_mut();
+                let Some(t) = t.as_mut() else { return false };
+                match hit {
+                    Some(i) if i != t.current => {
+                        t.switch_to = Some(i);
+                        true
+                    }
+                    // 開いている項目をもう一度押したら閉じるだけ
+                    Some(_) if msg.message != WM_MOUSEMOVE => true,
+                    _ => false,
+                }
+            });
+            if consumed {
+                unsafe {
+                    let _ = EndMenu();
+                }
+                return LRESULT(1);
+            }
+        }
+    }
+    unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}

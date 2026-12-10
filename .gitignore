@@ -4,5 +4,5 @@ plugins/*
 !plugins/claude-today.2m.py
 !plugins/sys.10s.ps1
 
-__pycache__/
 *.stackdump
+/target
