@@ -34,6 +34,7 @@ Assert (Test-Path $Arp) 'install: registered in Settings > Apps'
 Assert (-not (RunValue)) 'install: Start at Login is off by default (no silent autostart)'
 Assert (Get-Process ledgebar -ErrorAction SilentlyContinue) 'install: Ledgebar launched'
 
+if (-not (Test-Path $RunKey)) { New-Item $RunKey -Force | Out-Null }
 Set-ItemProperty $RunKey -Name Ledgebar -Value "`"$AppDir\ledgebar.exe`""
 
 Invoke-Quiet "$AppDir\unins000.exe"

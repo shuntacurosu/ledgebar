@@ -47,9 +47,6 @@ class PackageManifests(unittest.TestCase):
         self.assertIn("AppId={" + code.removesuffix("_is1"), iss)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class PublishRelease(unittest.TestCase):
     pr = load("publish-release")
@@ -72,3 +69,7 @@ class PublishRelease(unittest.TestCase):
     def test_draft_must_carry_all_files(self):
         draft = {"tag_name": "v9.9.9", "draft": True, "assets": [{"name": "ledgebar.exe"}]}
         self.assertEqual(len(self.pr.check_draft(draft)), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
