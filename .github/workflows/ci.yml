@@ -23,10 +23,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      # Tests build in debug: with the release profile's fat LTO they took 82 s instead of a few
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: ledgebar
-      - run: cargo test --locked --release
+          key: debug-tests-release-build
+      - run: cargo test --locked
       - run: cargo build --release --locked
       - name: README matches the built exe
         run: python scripts/check-repo.py
