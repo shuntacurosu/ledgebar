@@ -47,12 +47,26 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\ledgebar.exe"; Description: "Launch Ledgebar"; Flags: nowait postinstall
 
 [Code]
-procedure StopLedgebar();
+function LedgebarRunning(): Boolean;
 var
   Code: Integer;
 begin
-  { 起動中だと exe を上書き・削除できない }
+  Exec(ExpandConstant('{cmd}'), '/c tasklist /FI "IMAGENAME eq ledgebar.exe" /NH | find /I "ledgebar.exe"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := Code = 0;
+end;
+
+procedure StopLedgebar();
+var
+  Code, Waited: Integer;
+begin
+  { 起動中だと exe を上書き・削除できない。taskkill /F はプロセスの終了を待たずに戻るので、消えるまで待つ }
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM ledgebar.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Waited := 0;
+  while LedgebarRunning() and (Waited < 5000) do
+  begin
+    Sleep(100);
+    Waited := Waited + 100;
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
