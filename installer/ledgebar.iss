@@ -40,7 +40,9 @@ WizardStyle=modern
 LicenseFile=..\LICENSE
 
 [Tasks]
-Name: startup; Description: "Start Ledgebar when I sign in"
+; 初期値はオフ。winget の silent インストールでは画面が出ないので、オンだと黙って自動起動を仕込むことになる
+; (SignPath の規約「警告なしにシステム設定を変えない」にも反する)。後からメニューの Start at Login で選べる
+Name: startup; Description: "Start Ledgebar when I sign in"; Flags: unchecked
 
 [Files]
 Source: "..\target\release\ledgebar.exe"; DestDir: "{app}"; Flags: ignoreversion

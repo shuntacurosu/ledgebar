@@ -55,7 +55,9 @@ Two example plugins appear next to the clock: today's Claude Code token usage an
 
 To uninstall, use **Settings → Apps**. It removes Ledgebar, its Start Menu shortcut and the Start at Login entry. Your plugins in `%APPDATA%\Ledgebar\plugins` are kept.
 
-Prefer no installer? [`ledgebar.exe`](../../releases/latest/download/ledgebar.exe) (about 400 KB) runs on its own too.
+Prefer no installer? [`ledgebar.exe`](../../releases/latest/download/ledgebar.exe) (about 400 KB) runs on its own too. On its first run it adds a Start Menu shortcut so you can find it again; delete the shortcut if you don't want it, and Ledgebar won't recreate it.
+
+Release files are built by GitHub Actions from this repository. See the [code signing policy](#code-signing-policy).
 
 Your plugins live in **`%APPDATA%\Ledgebar\plugins`**. The folder is created on first run. If you'd rather keep everything together (on a USB stick, say), create a `plugins` folder next to `ledgebar.exe` and Ledgebar uses that instead.
 
@@ -166,6 +168,21 @@ No. See [Standing on the shoulders of xbar](#-standing-on-the-shoulders-of-xbar)
 Ledgebar is an early preview. Bug reports, plugin compatibility reports ("plugin X doesn't work"), and PRs are very welcome.
 
 If Ledgebar is useful to you, a ⭐ helps other Windows users find it. And please star [xbar](https://github.com/matryer/xbar) too. None of this would exist without it.
+
+## Code signing policy
+
+Releases are built from this repository by [GitHub Actions](.github/workflows/release.yml), and every release is approved by hand. The workflow records SHA-256 checksums for each file in `SHA256SUMS.txt`.
+
+The Windows binaries are **not code-signed yet**. We plan to apply to the [SignPath Foundation](https://signpath.org) for free code signing for open-source projects. This section will be updated if that happens.
+
+**Team roles**
+
+- Committers and reviewers: [shuntacurosu](https://github.com/shuntacurosu). Pull requests from other contributors are reviewed before they are merged.
+- Approvers: [shuntacurosu](https://github.com/shuntacurosu).
+
+**Privacy**
+
+Ledgebar will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Ledgebar itself only runs the plugin scripts in your plugin folder and opens links you click. What a plugin does, including any network access, is defined by that plugin's script, which you choose to install. The two bundled example plugins only read local information: Claude Code logs on your disk, and CPU and memory usage.
 
 ## License
 

@@ -21,7 +21,8 @@ description: Ledgebar の新しいバージョンを出す手順（バージョ�
    タグと `Cargo.toml` のバージョンが違うと、ワークフローが止まる。
 5. `gh run watch` でワークフローを見届ける。ドラフトの Release に `ledgebar-setup.exe`、`ledgebar.exe`、`SHA256SUMS.txt` が付く。
 6. ドラフトのノートを書き換えて公開する。**prerelease にしない**（README の `releases/latest` が 404 になる）。
-   ノートには変更点、既知の未対応、本家へのクレジット、`SHA256SUMS.txt` のハッシュを書く。
+   ノートには変更点、既知の未対応、本家へのクレジット、`SHA256SUMS.txt` のハッシュ、
+   README の「Code signing policy」節へのリンクを書く（SignPath の規約で、ダウンロードのページから参照させる必要がある）。
    ```powershell
    gh release edit vX.Y.Z --repo shuntacurosu/ledgebar --notes-file <notes.md> --draft=false --latest
    ```

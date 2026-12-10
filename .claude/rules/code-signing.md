@@ -1,0 +1,36 @@
+---
+paths:
+  - "README.md"
+  - "installer/**"
+  - ".github/**"
+  - "src/autostart.rs"
+  - "src/shortcut.rs"
+---
+
+# コード署名（SignPath Foundation に申請予定）
+
+未署名だと SmartScreen が「PC が保護されました」を出し、評判がファイルのハッシュ単位でしか貯まらない
+（リリースごとにゼロに戻る）。署名すれば評判が証明書単位で貯まる。Azure Artifact Signing は、
+個人の受付が止まっている（米国・カナダの組織のみ）という報告があるので使えない見込み。
+
+## SignPath Foundation の規約（signpath.org/terms、2026-12 時点。規約自体が Draft 扱い）
+
+- 満たしている: OSI ライセンス（MIT）、独自コードなし、公開済み、保守中、CI でソースから検証可能なビルド、
+  製品名・バージョン属性の統一、アンインストール手段。
+- **評判**: 「誰も知らないソースには署名できない」。実行ファイルには検証可能な評判が要る（数値基準なし、裁量）。
+  → winget への登録、本家 #691 での報告、スターが付いてから申請する。
+- **全メンバーが MFA**（GitHub と SignPath）。書き込み権限のある bot アカウントもメンバーに数える。
+- **警告なしにシステム設定を変えない。** だからインストーラーの「ログイン時に起動」は初期値オフ
+  （winget の silent では画面が出ない）。初回起動のスタートメニューのショートカットは README に明記している。
+- **README の「Code signing policy」節**を消さない。承認されたら、帰属表記
+  「Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)」
+  に差し替える。承認前にこの表記を書くのは嘘になるので書かない。
+- ダウンロードやリリースのページにも「Code signing policy」へのリンクを置く（Release ノートに入れる）。
+- 署名は毎回手動承認。自分たちのソースから作ったものだけを署名する（同梱するのは良いが、他人のバイナリを署名しない）。
+- 外部にデータを送る機能を足すなら、プライバシーポリシーを用意し、インストール時に表示し、無効化の選択肢を付ける。
+  README のプライバシーの文言（Ledgebar 自体は通信しない）が嘘にならないよう、通信を足すときは必ず見直す。
+
+## 承認後の作業（まだやっていない）
+
+- release.yml に SignPath の GitHub Action を足す。組織 ID、プロジェクト、署名ポリシー、API トークン（secrets）が要る。
+- インストーラーは中の exe ごと署名し直せないので、二段にする。exe を署名 → その exe でインストーラーを作る → インストーラーを署名。
