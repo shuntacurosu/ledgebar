@@ -7,6 +7,7 @@
 #![deny(unreachable_patterns, non_snake_case)]
 
 mod autostart;
+mod image;
 mod layout;
 mod menu;
 mod parse;
@@ -22,10 +23,12 @@ use render::{Bg, Cell, PAD_PX_AT_96DPI, Renderer};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::LibraryLoader::*;
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::Threading::CreateMutexW;
@@ -54,6 +57,13 @@ struct Entry {
 
 type PluginsByFileName = BTreeMap<String, Entry>;
 
+struct Label {
+    key: String,
+    text: String,
+    color: (u8, u8, u8),
+    image: Option<(String, image::Kind)>,
+}
+
 struct Slot {
     key: String,
     x0: i32,
@@ -68,6 +78,7 @@ struct App {
     tx: Sender<(PathBuf, RunResult)>,
     rx: Receiver<(PathBuf, RunResult)>,
     renderer: Renderer,
+    images: image::Cache,
     widths: layout::StickyWidths,
     hover: Option<usize>,
     open_menu: Option<usize>,
@@ -260,16 +271,28 @@ impl App {
         changed
     }
 
-    fn label(&self, name: &str, e: &Entry) -> Option<(String, (u8, u8, u8))> {
+    fn fg(&self) -> (u8, u8, u8) {
+        if self.dark { (255, 255, 255) } else { (26, 26, 26) }
+    }
+
+    fn label(&self, name: &str, e: &Entry) -> Option<Label> {
         let r = e.result.as_ref()?;
-        let fg = if self.dark { (255, 255, 255) } else { (26, 26, 26) };
         if r.output.header.is_empty() {
             let stem = name.split('.').next().unwrap_or(name);
-            return Some((format!("⚠ {stem}"), ERROR_COLOR));
+            return Some(Label { key: name.to_string(), text: format!("⚠ {stem}"), color: ERROR_COLOR, image: None });
         }
         let h = &r.output.header[self.cycle % r.output.header.len()];
-        let color = h.param("color").and_then(parse::parse_color).unwrap_or(fg);
-        Some((h.text.clone(), color))
+        let color = h.param("color").and_then(parse::parse_color).unwrap_or(self.fg());
+        let image = image::of(&h.params).map(|(b64, kind)| (b64.to_string(), kind));
+        Some(Label { key: name.to_string(), text: h.text.clone(), color, image })
+    }
+
+    fn image(&mut self, b64: &str, kind: &image::Kind, scale: f32) -> Option<Rc<image::Image>> {
+        let img = self.images.get(b64, scale)?;
+        Some(match kind {
+            image::Kind::Color => img,
+            image::Kind::Template => Rc::new(img.tinted(self.fg())),
+        })
     }
 
     fn render(&mut self) {
@@ -290,16 +313,18 @@ impl App {
         let right = if tray.is_invalid() { tb.right - 300 } else { window_rect(tray).left };
         let scale = self.scale();
 
-        let labels: Vec<(String, String, (u8, u8, u8))> = self
-            .entries
+        let labels: Vec<Label> = self.entries.iter().filter_map(|(k, e)| self.label(k, e)).collect();
+        let images: Vec<Option<Rc<image::Image>>> = labels
             .iter()
-            .filter_map(|(k, e)| self.label(k, e).map(|(t, c)| (k.clone(), t, c)))
+            .map(|l| l.image.as_ref().and_then(|(b64, kind)| self.image(b64, kind, scale)))
             .collect();
         let needs: Vec<Need> = labels
             .iter()
-            .map(|(key, text, _)| Need {
-                key: key.clone(),
-                width: self.renderer.measure_px(text, scale) + 2.0 * PAD_PX_AT_96DPI * scale,
+            .zip(&images)
+            .map(|(l, img)| Need {
+                key: l.key.clone(),
+                width: render::content_width(self.renderer.measure_px(&l.text, scale), img.as_deref(), scale)
+                    + 2.0 * PAD_PX_AT_96DPI * scale,
             })
             .collect();
         let spans: Vec<Span> = self.widths.arrange(&needs);
@@ -308,7 +333,7 @@ impl App {
         self.slots = labels
             .iter()
             .zip(&spans)
-            .map(|((key, _, _), s)| Slot { key: key.clone(), x0: s.x0 as i32, x1: s.x1 as i32 })
+            .map(|(l, s)| Slot { key: l.key.clone(), x0: s.x0 as i32, x1: s.x1 as i32 })
             .collect();
         HITMAP.with(|h| {
             *h.borrow_mut() = HitMap {
@@ -322,10 +347,12 @@ impl App {
         let cells: Vec<Cell> = labels
             .iter()
             .zip(&spans)
+            .zip(&images)
             .enumerate()
-            .map(|(i, ((_, text, color), s))| Cell {
-                text,
-                color: *color,
+            .map(|(i, ((l, s), img))| Cell {
+                text: &l.text,
+                color: l.color,
+                image: img.as_deref(),
                 x0: s.x0,
                 x1: s.x1,
                 bg: if Some(i) == self.open_menu {
@@ -394,7 +421,10 @@ impl App {
         }
     }
 
-    fn build_menu(&self, idx: usize) -> Option<Menu> {
+    fn build_menu(&mut self, idx: usize) -> Option<Menu> {
+        let scale = self.scale();
+        let fg = self.fg();
+        let images = &mut self.images;
         let key = &self.slots.get(idx)?.key;
         let e = self.entries.get(key)?;
         let mut m = Menu::new();
@@ -407,7 +437,13 @@ impl App {
                 }
                 m.separator(root);
             }
-            m.fill(root, &r.output.body);
+            m.fill(root, &r.output.body, &mut |b64, kind| {
+                let img = images.get(b64, scale)?;
+                Some(match kind {
+                    image::Kind::Color => (*img).clone(),
+                    image::Kind::Template => img.tinted(fg),
+                })
+            });
             if !r.output.body.is_empty() {
                 m.separator(root);
             }
@@ -579,6 +615,7 @@ fn stop_plugins() {
 fn main() -> Result<()> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         if another_instance_running() {
             return Ok(());
         }
@@ -624,6 +661,7 @@ fn main() -> Result<()> {
             tx,
             rx,
             renderer: Renderer::new()?,
+            images: image::Cache::default(),
             widths: layout::StickyWidths::default(),
             hover: None,
             open_menu: None,

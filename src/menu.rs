@@ -2,9 +2,11 @@
 //! そのままだと隣の項目を押しても 1 回目は閉じるだけになる。メニュー中のマウスを
 //! WH_MSGFILTER フックで覗き、別の項目に乗ったら EndMenu して切り替える (Mac のメニューバーと同じ)。
 
+use crate::image::{self, Image, Kind};
 use crate::parse::Item;
 use std::cell::RefCell;
 use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
@@ -53,6 +55,29 @@ thread_local! {
 pub struct Menu {
     root: HMENU,
     actions: Vec<Option<Action>>,
+    bitmaps: Vec<HBITMAP>,
+}
+
+/// Menus draw a 32-bit top-down DIB with premultiplied alpha as is, so the PNG's transparency survives.
+fn premultiplied_dib(img: &Image) -> Option<HBITMAP> {
+    let bmi = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: img.w as i32,
+            biHeight: -(img.h as i32),
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let mut bits = std::ptr::null_mut();
+    unsafe {
+        let bmp = CreateDIBSection(None, &bmi, DIB_RGB_COLORS, &mut bits, None, 0).ok()?;
+        std::ptr::copy_nonoverlapping(img.premultiplied_bgra.as_ptr(), bits as *mut u8, img.premultiplied_bgra.len());
+        Some(bmp)
+    }
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -62,7 +87,7 @@ fn wide(s: &str) -> Vec<u16> {
 
 impl Menu {
     pub fn new() -> Self {
-        Self { root: unsafe { CreatePopupMenu().unwrap_or_default() }, actions: vec![None] }
+        Self { root: unsafe { CreatePopupMenu().unwrap_or_default() }, actions: vec![None], bitmaps: vec![] }
     }
 
     pub fn root(&self) -> HMENU {
@@ -101,18 +126,37 @@ impl Menu {
         }
     }
 
-    pub fn fill(&mut self, menu: HMENU, items: &[Item]) {
+    pub fn fill(&mut self, menu: HMENU, items: &[Item], images: &mut dyn FnMut(&str, &Kind) -> Option<Image>) {
         for it in items {
             if it.separator {
                 self.separator(menu);
-            } else if !it.children.is_empty() {
+                continue;
+            }
+            if !it.children.is_empty() {
                 let sub = self.submenu(menu, &it.text);
-                self.fill(sub, &it.children);
+                self.fill(sub, &it.children, images);
             } else {
                 let actionable = ["href", "bash", "shell", "refresh"].iter().any(|k| it.param(k).is_some());
                 let action = actionable.then(|| Action::Plugin(it.params.clone()));
                 self.add(menu, &it.text, action, it.param("disabled") == Some("true"));
             }
+            if let Some(bmp) = image::of(&it.params).and_then(|(b64, kind)| images(b64, &kind)).and_then(|i| premultiplied_dib(&i)) {
+                self.set_last_bitmap(menu, bmp);
+            }
+        }
+    }
+
+    fn set_last_bitmap(&mut self, menu: HMENU, bmp: HBITMAP) {
+        self.bitmaps.push(bmp);
+        let mii = MENUITEMINFOW {
+            cbSize: std::mem::size_of::<MENUITEMINFOW>() as u32,
+            fMask: MIIM_BITMAP,
+            hbmpItem: bmp,
+            ..Default::default()
+        };
+        unsafe {
+            let last = (GetMenuItemCount(Some(menu)) - 1).max(0) as u32;
+            let _ = SetMenuItemInfoW(menu, last, true, &mii);
         }
     }
 
@@ -128,12 +172,22 @@ impl Menu {
                 let _ = UnhookWindowsHookEx(h);
             }
             let _ = PostMessageW(Some(owner), WM_NULL, WPARAM(0), LPARAM(0));
-            let _ = DestroyMenu(self.root); // サブメニューもまとめて破棄される
             let switch_to = TRACKING.with(|t| t.borrow_mut().take()).and_then(|t| t.switch_to);
             match (switch_to, self.actions.get_mut(cmd).and_then(Option::take)) {
                 (Some(i), _) => Outcome::SwitchTo(i),
                 (None, Some(action)) => Outcome::Chose(action),
                 (None, None) => Outcome::Dismissed,
+            }
+        }
+    }
+}
+
+impl Drop for Menu {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = DestroyMenu(self.root); // サブメニューもまとめて破棄されるが、項目の画像は破棄されない
+            for b in self.bitmaps.drain(..) {
+                let _ = DeleteObject(b.into());
             }
         }
     }

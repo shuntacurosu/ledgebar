@@ -11,11 +11,22 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
+use crate::image::Image;
+
 pub const FONT_FAMILY: PCWSTR = w!("Segoe UI");
 pub const FONT_PX_AT_96DPI: f32 = 13.0;
 pub const PAD_PX_AT_96DPI: f32 = 10.0;
 const HOVER_INSET_Y_PX_AT_96DPI: f32 = 4.0;
 const HOVER_RADIUS_PX_AT_96DPI: f32 = 4.0;
+const IMAGE_GAP_PX_AT_96DPI: f32 = 4.0;
+
+pub fn content_width(text_px: f32, image: Option<&Image>, scale: f32) -> f32 {
+    match image {
+        None => text_px,
+        Some(i) if text_px == 0.0 => i.w as f32,
+        Some(i) => i.w as f32 + IMAGE_GAP_PX_AT_96DPI * scale + text_px,
+    }
+}
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Bg {
@@ -26,6 +37,7 @@ pub enum Bg {
 
 pub struct Cell<'a> {
     pub text: &'a str,
+    pub image: Option<&'a Image>,
     pub color: (u8, u8, u8),
     pub x0: f32,
     pub x1: f32,
@@ -158,10 +170,37 @@ impl Renderer {
                     };
                     rt.FillRoundedRectangle(&rr, &brush);
                 }
-                let layout = self.layout(c.text, c.x1 - c.x0, h as f32, scale)?;
+                let (mut text_x0, mut text_x1) = (c.x0, c.x1);
+                if let Some(img) = c.image {
+                    let text_px = self.measure_px(c.text, scale);
+                    let left = ((c.x0 + c.x1 - content_width(text_px, Some(img), scale)) / 2.0).round();
+                    let top = ((h as f32 - img.h as f32) / 2.0).round();
+                    let props = D2D1_BITMAP_PROPERTIES {
+                        pixelFormat: D2D1_PIXEL_FORMAT {
+                            format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                            alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                        },
+                        dpiX: 96.0,
+                        dpiY: 96.0,
+                    };
+                    let bmp = rt.CreateBitmap(
+                        D2D_SIZE_U { width: img.w, height: img.h },
+                        Some(img.premultiplied_bgra.as_ptr() as *const _),
+                        img.w * 4,
+                        &props,
+                    )?;
+                    let dest = D2D_RECT_F { left, top, right: left + img.w as f32, bottom: top + img.h as f32 };
+                    rt.DrawBitmap(&bmp, Some(&dest), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
+                    if text_px == 0.0 {
+                        continue;
+                    }
+                    text_x0 = left + img.w as f32 + IMAGE_GAP_PX_AT_96DPI * scale;
+                    text_x1 = text_x0 + text_px;
+                }
+                let layout = self.layout(c.text, text_x1 - text_x0, h as f32, scale)?;
                 let brush = rt.CreateSolidColorBrush(&rgba(c.color.0, c.color.1, c.color.2, 1.0), None)?;
                 rt.DrawTextLayout(
-                    windows_numerics::Vector2 { x: c.x0, y: 0.0 },
+                    windows_numerics::Vector2 { x: text_x0, y: 0.0 },
                     &layout,
                     &brush,
                     D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,

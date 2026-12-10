@@ -1,9 +1,14 @@
 # <xbar.var>number(VAR_N=22): The number shown after BETA.</xbar.var>
 import os
 
+ORANGE_CIRCLE_32PX_144DPI = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAABYlAAAWJQFJUiTwAAAAZUlEQVR42u3XQQoAIAhEUe9Pd7YDRFKZOtEErf9blYq8drSJWrckGoo5jbsR3rALcju+hYiKLyNKAdFxE5EVnyL+BmTHBwQBBBBQDuBLCAEo/445EcEMpRBjOcRiArOaQSynkacDjnMaYqWFiCsAAAAASUVORK5CYII="
+BLACK_TRIANGLE_32PX_144DPI = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAABYlAAAWJQFJUiTwAAAAVUlEQVR42uXOOQ4AIAzEQP7/adNQISFuyCaWpndK4lHEHKASa4CGGAN0+B5gkM8BJvkaYJGPATZpD3CI5gCHaQ1wicYAl9ke4BGbAzxma4BPbAzwUwZGIP4QA62YlwAAAABJRU5ErkJggg=="
+
 print(f"BETA {os.environ['VAR_N']}")
 print("---")
 print("Submenu")
 print("--Child one")
 print("--Child two")
 print("Disabled item | disabled=true")
+print(f"Picture item | image={ORANGE_CIRCLE_32PX_144DPI}")
+print(f"Template item | templateImage={BLACK_TRIANGLE_32PX_144DPI}")

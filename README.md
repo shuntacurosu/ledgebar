@@ -130,14 +130,15 @@ You only need an interpreter for the plugins that use it. Ledgebar itself needs 
 
 | Supported | Not yet |
 |---|---|
-| Refresh interval in the filename (`ms` `s` `m` `h` `d`) | `image=` / `templateImage=` |
+| Refresh interval in the filename (`ms` `s` `m` `h` `d`) | `alternate=` |
 | Multi-line titles, cycled | `:emoji:` shortcodes, ANSI colors |
 | Color emoji (DirectWrite) | |
-| `---` menu, `--` submenus, separators | `font=` / `size=`, `alternate=` |
+| `---` menu, `--` submenus, separators | `font=` / `size=` |
 | `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | `<xbar.var>` settings UI |
 | `color` (taskbar text), `length`, `trim`, `disabled` | `color` on menu items, plugin browser / installer |
 | `XBARDarkMode` / `BitBarDarkMode` env vars | Multiple monitors, auto-hide taskbar |
 | `<xbar.var>` defaults and `.vars.json` values | |
+| `image=` / `templateImage=` (PNG, JPEG, GIF) on the taskbar and in menus | |
 
 Something you rely on is missing? Please [open an issue](../../issues). Plugin compatibility is the top priority.
 
@@ -156,7 +157,7 @@ Ledgebar also hides itself when a full-screen app is in front, so it won't cover
 - [x] Single `.exe`, no runtime required
 - [x] Color emoji
 - [ ] Auto-hide and left-aligned taskbars, multiple monitors
-- [ ] `image=` support
+- [x] `image=` support
 - [ ] Code signing
 - [ ] `<xbar.var>` settings UI
 - [ ] Browse and install plugins from xbar-plugins

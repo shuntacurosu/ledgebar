@@ -51,13 +51,8 @@ pub fn create_once_then_repoint() {
     let Some(dir) = programs_dir() else { return };
     let lnk = dir.join("Ledgebar.lnk");
     let user_deleted_it = !lnk.exists() && created_before();
-    if !user_deleted_it {
-        unsafe {
-            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        }
-        if write_link(&lnk, &exe).is_ok() {
-            mark_created();
-        }
+    if !user_deleted_it && write_link(&lnk, &exe).is_ok() {
+        mark_created();
     }
 }
 
