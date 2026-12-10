@@ -6,3 +6,4 @@ plugins/*
 
 *.stackdump
 /target
+assets/_preview.png

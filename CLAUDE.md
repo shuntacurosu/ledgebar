@@ -14,6 +14,7 @@ cargo test                     # パーサー、更新間隔、自動起動の�
 $env:LEDGEBAR_PLUGINS = "$PWD\plugins"; .\target\release\ledgebar.exe   # 開発中はリポジトリの plugins\ を使う
 python scripts/record-demo.py  # docs/demo.gif を撮り直す（Ledgebar 起動中、約 15 秒マウスを動かす）
 python scripts/package-manifests.py <version>   # リリース後に winget のマニフェストを生成
+uv run --with pillow scripts/make-icon.py        # assets/ledgebar.ico と docs/icon.png を描き直す
 ```
 
 起動中の exe はロックされていて `cargo build --release` が失敗するので、先に止める（メニュー → Quit Ledgebar）。
@@ -29,6 +30,7 @@ python scripts/package-manifests.py <version>   # リリース後に winget の�
 - `src/autostart.rs`  HKCU の Run キーによるログイン時起動
 - `plugins/`  同梱サンプル 2 本だけを追跡（exe にも埋め込まれ、初回起動で書き出す）
 - `src/shortcut.rs`  スタートメニューのショートカット（Quit 後に Windows キーの検索で戻れるように）
+- `build.rs`  アイコンとバージョン情報（製品名、バージョン、著作権）を exe に埋め込む。バージョンは Cargo.toml から取る
 - `packaging/winget/`  microsoft/winget-pkgs へ出すマニフェスト。**インストールは winget 前提**（Scoop はやらない）
 
 ## 守ること

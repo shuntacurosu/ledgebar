@@ -6,6 +6,9 @@ description = "Put any script's output on your Windows taskbar. Runs xbar plugin
 license = "MIT"
 repository = "https://github.com/shuntacurosu/ledgebar"
 
+[build-dependencies]
+embed-resource = "3"
+
 [dependencies]
 windows-numerics = "0.101"
 
