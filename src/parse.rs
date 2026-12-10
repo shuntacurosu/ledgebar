@@ -102,6 +102,9 @@ pub fn parse_line(raw: &str) -> Line {
     if item.param("trim") != Some("false") {
         item.text = item.text.trim().to_string();
     }
+    if item.param("emojize") != Some("false") {
+        item.text = crate::emoji::emojize(&item.text);
+    }
     if let Some(n) = item.param("length").and_then(|v| v.parse::<usize>().ok()) {
         if item.text.chars().count() > n && n > 0 {
             item.text = item.text.chars().take(n - 1).collect::<String>() + "…";
@@ -190,6 +193,13 @@ mod tests {
         assert_eq!(i.param("bash"), Some("/x y.sh"));
         assert_eq!(i.param("param1"), Some("a"));
         assert_eq!(i.param("terminal"), Some("false"));
+    }
+
+    #[test]
+    fn emoji_names_are_converted_unless_disabled_and_count_as_one_char() {
+        assert_eq!(parse_line(":zap: on").item.text, "⚡️ on");
+        assert_eq!(parse_line(":zap: on | emojize=false").item.text, ":zap: on");
+        assert_eq!(parse_line(":pizza: slice | length=3").item.text, "🍕 …");
     }
 
     #[test]

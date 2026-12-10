@@ -1,6 +1,26 @@
 fn main() {
     embed_resources();
     embed_examples();
+    embed_emoji();
+}
+
+fn embed_emoji() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data").join("emoji-shortcodes.txt");
+    let mut rows: Vec<(String, String)> = std::fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let (name, codes) = l.split_once('\t').unwrap();
+            let text = codes.split(' ').map(|c| format!("\\u{{{c}}}")).collect::<String>();
+            (name.to_string(), text)
+        })
+        .collect();
+    rows.sort();
+    let entries: String = rows.iter().map(|(n, t)| format!("    ({n:?}, \"{t}\"),\n")).collect();
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("emoji.rs");
+    std::fs::write(out, format!("const BY_NAME: &[(&str, &str)] = &[\n{entries}];\n")).unwrap();
+    println!("cargo:rerun-if-changed=data/emoji-shortcodes.txt");
 }
 
 fn embed_examples() {

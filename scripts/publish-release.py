@@ -17,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = "shuntacurosu/ledgebar"
-ASSETS = ["ledgebar-setup.exe", "ledgebar.exe", "SHA256SUMS.txt"]
+ASSETS = ["ledgebar-setup.exe", "ledgebar.exe", "SHA256SUMS.txt", "THIRD-PARTY-NOTICES.md"]
 REQUIRED_IN_NOTES = {
     "#code-signing-policy": "a link to the README's Code signing policy (SignPath requires it on the download page)",
     "xbar": "credit to xbar",

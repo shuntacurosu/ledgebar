@@ -34,6 +34,7 @@ Name: optin_start_at_login; Description: "Start Ledgebar when I sign in"; Flags:
 
 [Files]
 Source: "..\target\release\ledgebar.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Ledgebar"; Filename: "{app}\ledgebar.exe"; Comment: "Put any script's output on your Windows taskbar"

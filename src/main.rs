@@ -7,6 +7,7 @@
 #![deny(unreachable_patterns, non_snake_case)]
 
 mod autostart;
+mod emoji;
 mod image;
 mod layout;
 mod menu;

@@ -37,7 +37,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory dist | Out-Null
-          Copy-Item target\installer\ledgebar-setup.exe, target\release\ledgebar.exe dist\
+          Copy-Item target\installer\ledgebar-setup.exe, target\release\ledgebar.exe, THIRD-PARTY-NOTICES.md dist\
           foreach ($f in Get-ChildItem dist\*.exe) {
             # Inno Setup のバージョン文字列は末尾が空白やヌル文字で埋められているので落としてから比べる
             $v = $f.VersionInfo.ProductVersion.Trim([char]0, ' ')
@@ -58,6 +58,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME dist\ledgebar-setup.exe dist\ledgebar.exe dist\SHA256SUMS.txt `
+          gh release create $env:GITHUB_REF_NAME dist\ledgebar-setup.exe dist\ledgebar.exe dist\SHA256SUMS.txt dist\THIRD-PARTY-NOTICES.md `
             --draft --verify-tag --title "Ledgebar $env:GITHUB_REF_NAME" `
             --notes "Built by GitHub Actions from $env:GITHUB_SHA. Write the release notes, then publish."

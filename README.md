@@ -131,14 +131,15 @@ You only need an interpreter for the plugins that use it. Ledgebar itself needs 
 | Supported | Not yet |
 |---|---|
 | Refresh interval in the filename (`ms` `s` `m` `h` `d`) | `alternate=` |
-| Multi-line titles, cycled | `:emoji:` shortcodes, ANSI colors |
-| Color emoji (DirectWrite) | |
+| Multi-line titles, cycled | ANSI colors |
+| Color emoji on the taskbar (DirectWrite); menus show them in one color | Color emoji in menus |
 | `---` menu, `--` submenus, separators | `font=` / `size=` in menus |
 | `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | `<xbar.var>` settings UI |
 | `color` (taskbar text), `length`, `trim`, `disabled` | `color` on menu items, plugin browser / installer |
 | `XBARDarkMode` / `BitBarDarkMode` env vars | Multiple monitors, auto-hide taskbar |
 | `<xbar.var>` defaults and `.vars.json` values | |
 | `image=` / `templateImage=` (PNG, JPEG, GIF) on the taskbar and in menus | |
+| `:emoji:` shortcodes (xbar's table), `emojize=false` | |
 | `font=` / `size=` on the taskbar (Mac-only fonts such as Menlo fall back to Consolas) | |
 
 Something you rely on is missing? Please [open an issue](../../issues). Plugin compatibility is the top priority.
@@ -197,4 +198,4 @@ Ledgebar will not transfer any information to other networked systems unless spe
 
 ## License
 
-[MIT](LICENSE). Plugins from xbar-plugins are not included and remain under their authors' terms.
+[MIT](LICENSE). Plugins from xbar-plugins are not included and remain under their authors' terms. The `:emoji:` table comes from xbar, see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md).
