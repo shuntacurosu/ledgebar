@@ -24,6 +24,12 @@ version = "0.101"
 class CheckRepo(unittest.TestCase):
     cr = load("check-repo")
 
+    def test_only_windows_11_is_mentioned(self):
+        old = "Windows " + "10"
+        for line in [f"Runs xbar plugins on {old} and 11.", f"on {old}/11", "badge/Windows-" + "10%20%7C%2011", "Win" + "10"]:
+            self.assertTrue(self.cr.mentions_of_old_windows("README.md", line), line)
+        self.assertEqual(self.cr.mentions_of_old_windows("README.md", "Runs on Windows 11. Version 10.0.22000."), [])
+
     def test_readme_size_claims_follow_the_exe(self):
         readme = "One tiny exe, about 400 KB. Or ledgebar.exe (about 400 KB)."
         self.assertEqual(len(self.cr.stale_size_claims(readme, 536_064)), 2)

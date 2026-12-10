@@ -17,6 +17,8 @@ OURS = "shuntacurosu"
 DEMO = "docs/demo.gif"
 DEMO_HASH = "docs/demo.gif.sha256"
 EXE = "target/release/ledgebar.exe"
+TEXT_SUFFIXES = (".md", ".rs", ".toml", ".yaml", ".yml", ".py", ".iss", ".ps1", ".txt", ".json")
+OLD_WINDOWS = re.compile(r"\bwin(?:dows)?[\s_-]*10\b|\b10\s*[/|]\s*11\b", re.IGNORECASE)
 SIZE_TOLERANCE = 0.05
 
 RULES = [
@@ -80,6 +82,15 @@ def demo_not_from_script(files: list[str], rev: str | None) -> list[str]:
     return []
 
 
+def mentions_of_old_windows(path: str, text: str) -> list[str]:
+    return [f"{path}:{n}: Ledgebar supports Windows 11 only; drop the mention of older Windows: {line.strip()[:80]}"
+            for n, line in enumerate(text.splitlines(), 1) if OLD_WINDOWS.search(line)]
+
+
+def windows_11_only(files: list[str], rev: str | None) -> list[str]:
+    return [e for path in files if path.endswith(TEXT_SUFFIXES) for e in mentions_of_old_windows(path, read(path, rev))]
+
+
 def stale_size_claims(readme: str, exe_bytes: int) -> list[str]:
     actual_kb = exe_bytes / 1000
     return [f"README says the exe is about {kb} KB, but {EXE} is {actual_kb:.0f} KB. Update the README."
@@ -97,7 +108,7 @@ def main() -> int:
     rev = sys.argv[1] if len(sys.argv) > 1 else None
     files = tracked(rev)
     errors = (forbidden_paths(files) + foreign_examples(files, rev) + demo_not_from_script(files, rev)
-              + built_exe_size_claims(rev))
+              + built_exe_size_claims(rev) + windows_11_only(files, rev))
     for e in errors:
         print(f"error: {e}")
     print(f"check-repo: {len(files)} files, {len(errors)} errors" + (f" at {rev}" if rev else ""))

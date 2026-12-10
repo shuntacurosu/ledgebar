@@ -5,7 +5,7 @@ description: Drive the real Ledgebar app on the Windows taskbar the way a user d
 
 # Verify Ledgebar
 
-Ledgebar draws plugin output as text on the Windows 10/11 taskbar and opens native Win32 menus. There is no
+Ledgebar draws plugin output as text on the Windows 11 taskbar and opens native Win32 menus. There is no
 browser or accessibility tree; the harness drives it with the real mouse and keyboard and observes windows
 (`WindowFromPoint`, `EnumWindows`) and pixels (ffmpeg `gdigrab`). Every command below prints one JSON line.
 

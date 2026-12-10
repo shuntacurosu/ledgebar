@@ -13,6 +13,8 @@ AppPublisherURL=https://github.com/shuntacurosu/ledgebar
 AppSupportURL=https://github.com/shuntacurosu/ledgebar/issues
 AppUpdatesURL=https://github.com/shuntacurosu/ledgebar/releases
 PrivilegesRequired=lowest
+; Windows 11 (build 22000) だけに対応する
+MinVersion=10.0.22000
 DefaultDirName={localappdata}\Programs\Ledgebar
 DisableDirPage=yes
 DisableProgramGroupPage=yes

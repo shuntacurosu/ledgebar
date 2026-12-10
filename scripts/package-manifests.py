@@ -22,9 +22,10 @@ from pathlib import Path
 
 REPO = "shuntacurosu/ledgebar"
 ROOT = Path(__file__).resolve().parent.parent
-DESCRIPTION = "Put any script's output on your Windows taskbar. Runs xbar plugins on Windows 10/11."
+DESCRIPTION = "Put any script's output on your Windows taskbar. Runs xbar plugins on Windows 11."
 WINGET_ID = "shuntacurosu.Ledgebar"
 MANIFEST_VERSION = "1.28.0"
+WINDOWS_11 = "10.0.22000.0"
 USAGE = "usage: python scripts/package-manifests.py [X.Y.Z]   (default: version from Cargo.toml)"
 
 
@@ -82,6 +83,7 @@ PackageVersion: {version}
 InstallerLocale: en-US
 InstallerType: inno
 Scope: user
+MinimumOSVersion: {WINDOWS_11}
 UpgradeBehavior: install
 ProductCode: '{product_code()}'
 ReleaseDate: {released}

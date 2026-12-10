@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>Put any script's output on your Windows taskbar, as text you can read at a glance.</b><br>
-  Runs <a href="https://github.com/matryer/xbar">xbar</a> plugins on Windows 10 and 11.
+  Runs <a href="https://github.com/matryer/xbar">xbar</a> plugins on Windows 11.
 </p>
 
 <p align="center">
@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="Windows 10 | 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
+  <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?logo=windows&logoColor=white">
   <img alt="xbar-compatible" src="https://img.shields.io/badge/plugins-xbar--compatible-6e40c9">
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="Status: early preview" src="https://img.shields.io/badge/status-early%20preview-orange">
@@ -49,7 +49,7 @@ Ledgebar is an **independent, unofficial project**. It is not affiliated with or
 
 ## Quick start
 
-Download **[`ledgebar-setup.exe`](../../releases/latest/download/ledgebar-setup.exe)** and run it. It runs on Windows 10 and 11 and installs for your account only, so no admin rights are needed. The installer isn't code-signed yet, so SmartScreen may warn you. Click **More info → Run anyway**.
+Download **[`ledgebar-setup.exe`](../../releases/latest/download/ledgebar-setup.exe)** and run it. It runs on Windows 11 and installs for your account only, so no admin rights are needed. The installer isn't code-signed yet, so SmartScreen may warn you. Click **More info → Run anyway**.
 
 Two example plugins appear next to the clock: today's Claude Code token usage and CPU/RAM. Click any item for its menu. Choose **Start at Login** there to turn starting with Windows on or off, and **Quit Ledgebar** to stop it. After quitting, press the Windows key and type *Ledgebar* to bring it back.
 
@@ -136,7 +136,7 @@ You only need an interpreter for the plugins that use it. Ledgebar itself needs 
 | `---` menu, `--` submenus, separators | `font=` / `size=` in menus |
 | `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | `<xbar.var>` settings UI |
 | `color` (taskbar and menu text), `length`, `trim`, `disabled` | Plugin browser / installer |
-| `XBARDarkMode` / `BitBarDarkMode` env vars | Taskbars on the side or top (Windows 10) |
+| `XBARDarkMode` / `BitBarDarkMode` env vars | |
 | `<xbar.var>` defaults and `.vars.json` values | |
 | `image=` / `templateImage=` (PNG, JPEG, GIF) on the taskbar and in menus | |
 | `:emoji:` shortcodes (xbar's table), `emojize=false` | |
@@ -160,7 +160,6 @@ Ledgebar puts a bar on every taskbar if you have several monitors, and follows a
 - [x] Single `.exe`, no runtime required
 - [x] Color emoji
 - [x] Multiple monitors and auto-hide taskbars
-- [ ] Taskbars on the side or top (Windows 10)
 - [x] `image=` support
 - [ ] Code signing
 - [ ] `<xbar.var>` settings UI

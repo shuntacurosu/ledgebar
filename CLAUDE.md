@@ -1,6 +1,6 @@
 # Ledgebar
 
-xbar 互換プラグインの出力を、Windows 10/11 のタスクバー上に文字で表示する Rust 製アプリ。
+xbar 互換プラグインの出力を、Windows 11 のタスクバー上に文字で表示する Rust 製アプリ。対応は Windows 11 だけ（メンテナーの方針）。
 Windows のトレイアイコンは文字を出せないので、タスクバーを owner にした最前面の layered ウィンドウを
 通知領域の左に重ねて描く。Explorer には何も注入しない。
 
