@@ -18,6 +18,9 @@ uv run --with pillow scripts/make-icon.py        # assets/ledgebar.ico と docs/
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=<version> installer\ledgebar.iss   # target\installer\ledgebar-setup.exe
 ```
 
+CI（`.github/workflows/ci.yml`）は `RUSTFLAGS=-D warnings` で警告をエラーにする。手元でも同じ条件で通してから push する。
+配布物は `v*` タグを push すると `.github/workflows/release.yml` がビルドし、ドラフトの Release を作る（手元のビルドは配らない）。
+
 起動中の exe はロックされていて `cargo build --release` が失敗するので、先に止める（メニュー → Quit Ledgebar）。
 二重起動は Mutex `Local\ledgebar` で防いでいる。
 

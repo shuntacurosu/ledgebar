@@ -1,0 +1,69 @@
+name: Release
+
+# v* のタグを push すると、ビルドしてドラフトの Release を作る。ノートを書いて公開するのは人がやる。
+# 手元のビルドではなく CI で作ることで、配布物がタグのソースから作られたことを誰でも追える
+# (SignPath Foundation の無料コード署名の申請条件でもある)。
+# workflow_dispatch は、タグを打たずにビルドだけ試すためのもの (Release は作らない)。
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Read version
+        shell: pwsh
+        run: |
+          $v = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          "VERSION=$v" >> $env:GITHUB_ENV
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {
+            throw "Tag $env:GITHUB_REF_NAME does not match Cargo.toml version $v"
+          }
+
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          & $iscc /Q "/DAppVersion=$env:VERSION" installer\ledgebar.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+
+      - name: Collect files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target\installer\ledgebar-setup.exe, target\release\ledgebar.exe dist\
+          foreach ($f in Get-ChildItem dist\*.exe) {
+            if ($f.VersionInfo.ProductVersion -ne $env:VERSION) { throw "$($f.Name) has version $($f.VersionInfo.ProductVersion), expected $env:VERSION" }
+          }
+          Get-ChildItem dist\*.exe | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } |
+            Set-Content dist\SHA256SUMS.txt
+          Get-Content dist\SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ledgebar-${{ env.VERSION }}
+          path: dist/
+
+      - name: Create draft release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME dist\ledgebar-setup.exe dist\ledgebar.exe dist\SHA256SUMS.txt `
+            --draft --verify-tag --title "Ledgebar $env:GITHUB_REF_NAME" `
+            --notes "Built by GitHub Actions from $env:GITHUB_SHA. Write the release notes, then publish."
