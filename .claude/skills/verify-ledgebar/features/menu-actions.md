@@ -1,0 +1,29 @@
+# Menu actions
+
+Menu items from a plugin can run a command (`bash=` with `paramN`), open a link (`href=`), be disabled, or open a submenu (`--` lines). Every menu also has Refresh, Open Plugin Folder, Start at Login and Quit Ledgebar.
+
+## Sub-features
+
+- `action-bash` choosing an item with `bash=` runs that script with its parameters in the plugin folder.
+- `action-disabled` a `disabled=true` item is grayed out and can't be chosen.
+- `action-submenu` `--` lines form a submenu.
+- `action-refresh` Refresh re-runs the plugin at once (GAMMA counts its runs in `runs.txt`).
+
+## How to get to it (user POV)
+
+- Open an item's menu and choose an entry.
+
+## Driving it with drive.py
+
+Preconditions:
+
+- Baseline. `marker.txt` does not exist in the plugin folder.
+
+- **Run a bash= action.** Run `$D click 0`, `$D menu-key down 1`, `$D menu-key enter`. `menus` is empty after `enter`. Within 2 s, `$D collect marker.txt` returns `content` starting with `marked`.
+- **Disabled item and submenu.** Run `$D click 1` and `$D shot beta-menu`. The image shows `Submenu` with an arrow and `Disabled item` in gray. Close with `$D menu-key esc`.
+- **Refresh.** Run `$D collect runs.txt` and note `content`. Run `$D click 2`, `$D menu-key up 4` (from the bottom: Quit, Start at Login, Open Plugin Folder, Refresh), `$D menu-key enter`. Within 2 s, `$D collect runs.txt` returns one more than before.
+
+## Gotchas
+
+- Don't drive `Project page` (`href=`). It opens the default browser on the maintainer's desktop.
+- Keyboard order from the top of ALPHA's menu: `Write marker`, `Project page`, then the fixed entries. `up` from the bottom starts at `Quit Ledgebar`. Choosing it ends the run. Use `doctor` to confirm Ledgebar is still running.

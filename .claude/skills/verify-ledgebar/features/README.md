@@ -1,0 +1,34 @@
+# Ledgebar verification map
+
+The maintained source for verifying what a Ledgebar user sees and does. Read this index, then use the feature file as the recipe.
+
+## Baseline preconditions
+
+- `target\release\ledgebar.exe` is built from the code under test.
+- No other Ledgebar is running. `$D launch` refuses otherwise.
+- `$D launch` has started Ledgebar with the fixture plugins, and `$D doctor` reports `ok: true`.
+- `$D` means `python .claude/skills/verify-ledgebar/drive.py`.
+
+## Driving conventions
+
+- Start from the baseline. Close any open menu with `$D menu-key esc` before the next recipe.
+- Address items by index, left to right: 0 `ALPHA`, 1 `BETA 22`, 2 `GAMMA one`/`GAMMA two`.
+- Run `$D cleanup` at the end, even after a failure.
+
+## Proof and skip reporting
+
+- Capture the action and the resulting state: command output, then `$D shot <name>`.
+- Prove side effects with `$D collect` or a read of the registry or files, not with a screenshot alone.
+- Report an unreachable step with the command you ran and the unmet precondition. Do not report it as verified through another path.
+
+## Feature entry contract
+
+Each file has an H1, one paragraph, then `Sub-features`, `How to get to it (user POV)`, `Driving it with drive.py`, `Gotchas`.
+
+## Features
+
+- [Bar text](./bar-text.md): plugin output on the taskbar, header cycling, hit-testing.
+- [Menus](./menus.md): opening, bottom alignment, sliding between items, closing.
+- [Menu actions](./menu-actions.md): `bash=` actions, disabled items, submenus, Refresh.
+- [Start at Login](./start-at-login.md): the menu toggle and its registry value.
+- [Plugin folder](./plugin-folder.md): adding and removing plugins while running.

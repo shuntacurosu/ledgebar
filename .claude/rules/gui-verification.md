@@ -1,12 +1,9 @@
 ---
 paths:
   - "src/**"
-  - "scripts/record-demo.py"
 ---
 
-# GUI の確かめ方
+# GUI を変えたら
 
-- 先にマウスを動かさない確認をする。当たり判定は `WindowFromPoint`（クラス名 `LedgebarWindow`）、
-  見た目は ffmpeg の `gdigrab` で撮る。PowerShell の `CopyFromScreen` には Win11 のメニューが写らない。
-- メニューの有無は `EnumWindows` でクラス名 `#32768` の可視ウィンドウを探す。
-- マウスやキーボードを動かす確認は、そのあとに短く。終わったらカーソルを元の位置に戻し、起動した Ledgebar は止める。
+`src/` を変えたら、`.claude/skills/verify-ledgebar/` の手順で実物を操作して確かめる（`cargo test` は GUI を通らない）。
+機能を足したり挙動を変えたりしたら、同じ変更で `features/` の地図も直す。

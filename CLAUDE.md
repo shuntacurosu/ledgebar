@@ -19,6 +19,7 @@ $env:LEDGEBAR_PLUGINS = "$PWD\plugins"; .\target\release\ledgebar.exe   # 開発
 python scripts/bump-version.py <version>                  # 版数を上げる唯一の手段
 python scripts/publish-release.py --notes <notes.md>      # タグで CI が作ったドラフトを公開する唯一の手段
 python scripts/record-demo.py                             # docs/demo.gif を撮り直す（約 15 秒マウスを動かす）
+python .claude/skills/verify-ledgebar/drive.py launch    # 実物を操作して確かめる（手順は verify-ledgebar スキル）
 uv run --with pillow scripts/make-icon.py                 # assets/ledgebar.ico と docs/icon.png を描き直す
 ```
 
