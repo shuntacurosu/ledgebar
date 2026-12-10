@@ -1,18 +1,16 @@
-"""Generate the Scoop and winget manifests for a published release.
+"""Generate the winget manifests for a published release.
 
 Usage:
     python scripts/package-manifests.py 0.1.1
 
-Downloads ledgebar.exe from the GitHub release v<version> and hashes it, then writes:
-    bucket/ledgebar.json                                        Scoop (this repo is the bucket)
-    packaging/winget/manifests/s/shuntacurosu/Ledgebar/<ver>/   winget (copy to microsoft/winget-pkgs)
+Downloads ledgebar.exe from the GitHub release v<version>, hashes it, and writes
+    packaging/winget/manifests/s/shuntacurosu/Ledgebar/<ver>/   (copy to microsoft/winget-pkgs)
 
 The hash comes from the published asset, not from a local build. A local rebuild isn't byte-identical,
-and package managers reject a hash that doesn't match the download.
+and winget rejects a hash that doesn't match the download.
 """
 
 import hashlib
-import json
 import subprocess
 import sys
 import urllib.request
@@ -45,26 +43,6 @@ def release_date(version: str) -> str:
         return out[:10]
     except (OSError, subprocess.CalledProcessError):
         return date.today().isoformat()
-
-
-def scoop(version: str, sha: str) -> None:
-    manifest = {
-        "version": version,
-        "description": DESCRIPTION,
-        "homepage": f"https://github.com/{REPO}",
-        "license": "MIT",
-        "architecture": {"64bit": {"url": asset_url(version), "hash": sha}},
-        "bin": "ledgebar.exe",
-        "shortcuts": [["ledgebar.exe", "Ledgebar"]],
-        "checkver": "github",
-        "autoupdate": {
-            "architecture": {"64bit": {"url": f"https://github.com/{REPO}/releases/download/v$version/ledgebar.exe"}}
-        },
-    }
-    path = ROOT / "bucket" / "ledgebar.json"
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(manifest, indent=4) + "\n", encoding="utf-8")
-    print(f"wrote {path.relative_to(ROOT)}")
 
 
 def winget(version: str, sha: str, released: str) -> None:
@@ -137,7 +115,6 @@ def main() -> None:
     print(f"hashing {url}")
     sha = sha256_of(url)
     print(f"sha256 {sha}")
-    scoop(version, sha)
     winget(version, sha, release_date(version))
 
 

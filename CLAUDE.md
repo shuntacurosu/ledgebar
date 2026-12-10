@@ -13,7 +13,7 @@ cargo build --release          # target\release\ledgebar.exe（約 400 KB）
 cargo test                     # パーサー、更新間隔、自動起動のレジストリ
 $env:LEDGEBAR_PLUGINS = "$PWD\plugins"; .\target\release\ledgebar.exe   # 開発中はリポジトリの plugins\ を使う
 python scripts/record-demo.py  # docs/demo.gif を撮り直す（Ledgebar 起動中、約 15 秒マウスを動かす）
-python scripts/package-manifests.py <version>   # リリース後に Scoop / winget のマニフェストを生成
+python scripts/package-manifests.py <version>   # リリース後に winget のマニフェストを生成
 ```
 
 起動中の exe はロックされていて `cargo build --release` が失敗するので、先に止める（メニュー → Quit Ledgebar）。
@@ -28,7 +28,8 @@ python scripts/package-manifests.py <version>   # リリース後に Scoop / win
 - `src/parse.rs`  xbar 出力のパーサー
 - `src/autostart.rs`  HKCU の Run キーによるログイン時起動
 - `plugins/`  同梱サンプル 2 本だけを追跡（exe にも埋め込まれ、初回起動で書き出す）
-- `bucket/`  Scoop バケット（このリポジトリ自体がバケット）。`packaging/winget/`  winget-pkgs へ出すマニフェスト
+- `src/shortcut.rs`  スタートメニューのショートカット（Quit 後に Windows キーの検索で戻れるように）
+- `packaging/winget/`  microsoft/winget-pkgs へ出すマニフェスト。**インストールは winget 前提**（Scoop はやらない）
 
 ## 守ること
 

@@ -12,6 +12,7 @@ mod menu;
 mod parse;
 mod plugin;
 mod render;
+mod shortcut;
 
 use menu::{Action, HITMAP, HitMap, Menu};
 use plugin::{Plugin, RunResult};
@@ -590,6 +591,7 @@ fn main() -> Result<()> {
 
         let dir = plugin_dir();
         ensure_plugin_dir(&dir);
+        shortcut::ensure();
         let (tx, rx) = mpsc::channel();
         let app = App {
             hwnd,

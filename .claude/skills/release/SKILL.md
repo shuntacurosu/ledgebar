@@ -1,6 +1,6 @@
 ---
 name: release
-description: Ledgebar の新しいバージョンを出す手順（ビルド、GitHub Release、ハッシュ確認、Scoop / winget マニフェストの更新）。「リリースして」「vX.Y.Z を出して」で使う。
+description: Ledgebar の新しいバージョンを出す手順（ビルド、GitHub Release、ハッシュ確認、winget マニフェストの更新）。「リリースして」「vX.Y.Z を出して」で使う。
 ---
 
 # Ledgebar のリリース
@@ -17,7 +17,6 @@ description: Ledgebar の新しいバージョンを出す手順（ビルド、G
    ```
    ノートには変更点、既知の未対応、本家へのクレジット、SHA-256 を書く。
 5. `releases/latest/download/ledgebar.exe` をダウンロードし直し、SHA-256 がローカルの exe と一致するか確かめる。
-6. `python scripts/package-manifests.py X.Y.Z` で `bucket/ledgebar.json` と `packaging/winget/...` を更新し、コミットして push する。
-   Scoop の利用者は `scoop update ledgebar` で受け取れる。
+6. `python scripts/package-manifests.py X.Y.Z` で `packaging/winget/...` を生成し、コミットして push する。
 7. winget: `packaging/winget/manifests/...` を microsoft/winget-pkgs の同じパスに置いて PR を出す
    （ユーザー確認のうえで）。初回の審査が通るまでは README に winget を書かない。

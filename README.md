@@ -47,15 +47,7 @@ Ledgebar is an **independent, unofficial project**. It is not affiliated with or
 
 ## Quick start
 
-**With [Scoop](https://scoop.sh/)** (recommended):
-
-```powershell
-scoop bucket add ledgebar https://github.com/shuntacurosu/ledgebar
-scoop install ledgebar
-ledgebar
-```
-
-**Or download it:** get **`ledgebar.exe`** (about 400 KB, Windows 10 and 11) from [Releases](../../releases/latest) and run it. The exe isn't code-signed yet, so SmartScreen may warn you. Click **More info → Run anyway**.
+Download **`ledgebar.exe`** (about 400 KB, Windows 10 and 11) from [Releases](../../releases/latest) and run it. The exe isn't code-signed yet, so SmartScreen may warn you. Click **More info → Run anyway**.
 
 Two example plugins appear next to the clock: today's Claude Code token usage and CPU/RAM. Click any item for its menu. Choose **Start at Login** there to have Ledgebar start with Windows, and **Quit Ledgebar** to stop it.
 
