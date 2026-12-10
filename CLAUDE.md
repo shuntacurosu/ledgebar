@@ -53,6 +53,13 @@ CI（`.github/workflows/ci.yml`）は `RUSTFLAGS=-D warnings` で警告をエラ
 - README の主張は実装と一致させる（互換表の Supported / Not yet を正直に）。
 - コミットの作者は shuntacurosu の noreply アドレス（`git config` 済み）。本物のメールを入れない。
 
+## 失敗の記録
+
+失敗や罠を踏んだら、直すだけで終わらせず、原因と対策を書き残す（のちに lint・テスト・CI へ落とす候補にする）。
+- 配布・CI・インストーラー → `.claude/rules/ci-release.md`（失敗録の表）
+- Win32 の UI → `.claude/rules/win32-ui.md`、windows クレート → `.claude/rules/windows-crate.md`、プラグイン実行 → `.claude/rules/plugins.md`
+- 機械化済みのもの: 警告をエラーにする CI（match の腕の取り違えを止める）、release.yml のタグと版数の照合
+
 ## 判断の経緯
 
 - Python + tkinter の試作から Rust に移した。理由: 単体 exe（364 KB）、PyInstaller はウイルス対策ソフトに
