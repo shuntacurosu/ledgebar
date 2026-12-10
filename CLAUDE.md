@@ -1,0 +1,51 @@
+# Ledgebar
+
+xbar 互換プラグインの出力を、Windows 10/11 のタスクバー上に文字で表示する Rust 製アプリ。
+Windows のトレイアイコンは文字を出せないので、タスクバーを owner にした最前面の layered ウィンドウを
+通知領域の左に重ねて描く。Explorer には何も注入しない。
+
+公開リポジトリ: https://github.com/shuntacurosu/ledgebar （README は英語。世界の Windows ユーザー向け）
+
+## コマンド
+
+```powershell
+cargo build --release          # target\release\ledgebar.exe（約 400 KB）
+cargo test                     # パーサー、更新間隔、自動起動のレジストリ
+$env:LEDGEBAR_PLUGINS = "$PWD\plugins"; .\target\release\ledgebar.exe   # 開発中はリポジトリの plugins\ を使う
+python scripts/record-demo.py  # docs/demo.gif を撮り直す（Ledgebar 起動中、約 15 秒マウスを動かす）
+python scripts/package-manifests.py <version>   # リリース後に Scoop / winget のマニフェストを生成
+```
+
+起動中の exe はロックされていて `cargo build --release` が失敗するので、先に止める（メニュー → Quit Ledgebar）。
+二重起動は Mutex `Local\ledgebar` で防いでいる。
+
+## 構成
+
+- `src/main.rs`  ウィンドウ、メッセージループ、位置合わせ、メニューの切り替えループ
+- `src/render.rs`  Direct2D / DirectWrite で layered ウィンドウに描く
+- `src/menu.rs`  Win32 ポップアップメニューと、メニュー中の切り替えフック
+- `src/plugin.rs`  プラグインの検出と実行（1 プラグイン 1 スレッド）
+- `src/parse.rs`  xbar 出力のパーサー
+- `src/autostart.rs`  HKCU の Run キーによるログイン時起動
+- `plugins/`  同梱サンプル 2 本だけを追跡（exe にも埋め込まれ、初回起動で書き出す）
+- `bucket/`  Scoop バケット（このリポジトリ自体がバケット）。`packaging/winget/`  winget-pkgs へ出すマニフェスト
+
+## 守ること
+
+- **本家 xbar への敬意。** 名前に「xbar」を入れない、後継を名乗らない、README のクレジット節
+  (Standing on the shoulders of xbar) を削らない。Mac の人には xbar を勧める姿勢を保つ。
+- **xbar-plugins のプラグインは同梱しない。** リポジトリ全体のライセンスがなく、権利は各作者にある。
+  `plugins/` は `.gitignore` で自作サンプル以外を除外している。
+- **デモや画像に個人情報を出さない。** claude-today のメニューにはプロジェクト名が出るので開かない。
+  デスクトップやトレイアイコンも映さない（`scripts/record-demo.py` が対策済み。手で撮らない）。
+- **GUI の確認でユーザーのマウスを動かす前に一言断る。** 動かさずに済む確認
+  （`WindowFromPoint` での当たり判定、ffmpeg でのキャプチャ）を先にやる。
+- README の主張は実装と一致させる（互換表の Supported / Not yet を正直に）。
+- コミットの作者は shuntacurosu の noreply アドレス（`git config` 済み）。本物のメールを入れない。
+
+## 判断の経緯
+
+- Python + tkinter の試作から Rust に移した。理由: 単体 exe（364 KB）、PyInstaller はウイルス対策ソフトに
+  誤検知されやすい、Tk の `<Leave>` が layered ウィンドウで誤発火する、カラー絵文字が出せない。
+- タスクバーへ埋め込む（TrafficMonitor 方式）のではなく、owner 付きの別ウィンドウにした。
+  Explorer の内部構造に依存しないので Windows の更新で壊れにくい。

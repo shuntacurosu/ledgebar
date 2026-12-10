@@ -7,6 +7,7 @@
 
 #![windows_subsystem = "windows"]
 
+mod autostart;
 mod menu;
 mod parse;
 mod plugin;
@@ -395,6 +396,7 @@ impl App {
         m.add(root, "Refresh", Some(Action::Refresh), false);
         m.add(root, "Open Plugin Folder", Some(Action::OpenFolder), false);
         m.separator(root);
+        m.add_with(root, "Start at Login", Some(Action::ToggleAutostart), false, autostart::enabled());
         m.add(root, "Quit Ledgebar", Some(Action::Quit), false);
         Some(m)
     }
@@ -408,6 +410,7 @@ impl App {
                 }
             }
             Action::OpenFolder => open_path(&self.dir),
+            Action::ToggleAutostart => autostart::set(!autostart::enabled()),
             Action::Quit => unsafe {
                 let _ = DestroyWindow(self.hwnd);
             },

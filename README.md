@@ -47,14 +47,19 @@ Ledgebar is an **independent, unofficial project**. It is not affiliated with or
 
 ## Quick start
 
-1. Download **`ledgebar.exe`** from [Releases](../../releases/latest). It runs on Windows 10 and 11.
-2. Run it. The exe isn't code-signed yet, so SmartScreen may warn you. Click **More info → Run anyway**.
+**With [Scoop](https://scoop.sh/)** (recommended, no SmartScreen prompt):
 
-Two example plugins appear next to the clock: today's Claude Code token usage and CPU/RAM. Click any item for its menu. To stop Ledgebar, click any item and choose **Quit Ledgebar**.
+```powershell
+scoop bucket add ledgebar https://github.com/shuntacurosu/ledgebar
+scoop install ledgebar
+ledgebar
+```
+
+**Or download it:** get **`ledgebar.exe`** (about 400 KB, Windows 10 and 11) from [Releases](../../releases/latest) and run it. The exe isn't code-signed yet, so SmartScreen may warn you. Click **More info → Run anyway**.
+
+Two example plugins appear next to the clock: today's Claude Code token usage and CPU/RAM. Click any item for its menu. Choose **Start at Login** there to have Ledgebar start with Windows, and **Quit Ledgebar** to stop it.
 
 Your plugins live in **`%APPDATA%\Ledgebar\plugins`**. The folder is created on first run. If you'd rather keep everything together (on a USB stick, say), create a `plugins` folder next to `ledgebar.exe` and Ledgebar uses that instead.
-
-To start Ledgebar with Windows, press <kbd>Win</kbd>+<kbd>R</kbd>, type `shell:startup`, and put a shortcut to `ledgebar.exe` in that folder.
 
 <details>
 <summary>Build from source</summary>

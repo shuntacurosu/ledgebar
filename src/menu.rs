@@ -15,6 +15,7 @@ pub enum Action {
     Plugin(Vec<(String, String)>),
     Refresh,
     OpenFolder,
+    ToggleAutostart,
     Quit,
 }
 
@@ -66,9 +67,16 @@ impl Menu {
     }
 
     pub fn add(&mut self, menu: HMENU, label: &str, action: Option<Action>, disabled: bool) {
+        self.add_with(menu, label, action, disabled, false);
+    }
+
+    pub fn add_with(&mut self, menu: HMENU, label: &str, action: Option<Action>, disabled: bool, checked: bool) {
         let id = self.actions.len();
         self.actions.push(action);
-        let flags = if disabled { MF_STRING | MF_GRAYED } else { MF_STRING };
+        let mut flags = if disabled { MF_STRING | MF_GRAYED } else { MF_STRING };
+        if checked {
+            flags |= MF_CHECKED;
+        }
         let w = wide(label);
         unsafe {
             let _ = AppendMenuW(menu, flags, id, PCWSTR(w.as_ptr()));
