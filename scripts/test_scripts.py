@@ -66,6 +66,11 @@ class PublishRelease(unittest.TestCase):
         good = "Thanks to xbar. See the [code signing policy](https://github.com/x/y#code-signing-policy)."
         self.assertEqual(self.pr.check_notes(good), [])
 
+    def test_finds_a_draft_by_its_tag(self):
+        releases = [{"tag_name": "v0.1.2", "draft": False}, {"tag_name": "v9.9.9", "draft": True, "assets": []}]
+        self.assertTrue(self.pr.release_with_tag(releases, "v9.9.9")["draft"])
+        self.assertTrue(self.pr.check_draft(self.pr.release_with_tag(releases, "v8.0.0")))
+
     def test_draft_must_carry_all_files(self):
         draft = {"tag_name": "v9.9.9", "draft": True, "assets": [{"name": "ledgebar.exe"}]}
         self.assertEqual(len(self.pr.check_draft(draft)), len(self.pr.ASSETS) - 1)

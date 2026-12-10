@@ -40,6 +40,11 @@ def check_notes(notes: str) -> list[str]:
     return [f"release notes lack {why}" for needle, why in REQUIRED_IN_NOTES.items() if needle not in notes]
 
 
+def release_with_tag(releases: list[dict], tag: str) -> dict:
+    # releases/tags/{tag} answers 404 for drafts, so find the draft in the list
+    return next((r for r in releases if r["tag_name"] == tag), {"tag_name": tag, "draft": False, "assets": []})
+
+
 def check_draft(release: dict) -> list[str]:
     errors = []
     if not release.get("draft"):
@@ -91,7 +96,7 @@ def main() -> None:
     notes = args.notes.read_text(encoding="utf-8")
 
     fail(check_notes(notes))
-    fail(check_draft(gh_json("api", f"repos/{REPO}/releases/tags/{tag}")))
+    fail(check_draft(release_with_tag(gh_json("api", f"repos/{REPO}/releases?per_page=20"), tag)))
     subprocess.run(["gh", "release", "edit", tag, "--repo", REPO, "--notes-file", str(args.notes),
                     "--draft=false", "--prerelease=false", "--latest"], check=True)
     release = gh_json("api", f"repos/{REPO}/releases/tags/{tag}")

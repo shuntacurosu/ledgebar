@@ -58,6 +58,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME dist\ledgebar-setup.exe dist\ledgebar.exe dist\SHA256SUMS.txt dist\THIRD-PARTY-NOTICES.md `
-            --draft --verify-tag --title "Ledgebar $env:GITHUB_REF_NAME" `
-            --notes "Built by GitHub Actions from $env:GITHUB_SHA. Write the release notes, then publish."
+          # v0.2.0: the API answered HTTP 500 twice during a GitHub incident
+          foreach ($attempt in 1..3) {
+            gh release create $env:GITHUB_REF_NAME dist\ledgebar-setup.exe dist\ledgebar.exe dist\SHA256SUMS.txt dist\THIRD-PARTY-NOTICES.md `
+              --draft --verify-tag --title "Ledgebar $env:GITHUB_REF_NAME" `
+              --notes "Built by GitHub Actions from $env:GITHUB_SHA. Write the release notes, then publish."
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds (30 * $attempt)
+          }
+          exit 1

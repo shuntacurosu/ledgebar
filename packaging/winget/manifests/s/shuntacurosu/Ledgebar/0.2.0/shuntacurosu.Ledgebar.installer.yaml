@@ -1,0 +1,17 @@
+# Created by scripts/package-manifests.py
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: shuntacurosu.Ledgebar
+PackageVersion: 0.2.0
+InstallerLocale: en-US
+InstallerType: inno
+Scope: user
+UpgradeBehavior: install
+ProductCode: '{6E090AF2-A38F-41B4-BFE4-A50CA5E44C0F}_is1'
+ReleaseDate: 2026-12-10
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/shuntacurosu/ledgebar/releases/download/v0.2.0/ledgebar-setup.exe
+  InstallerSha256: 2F4A6C78DB9F9E725A7C0102BC6BF6C7988C3B3EEBF1E136DAD2E5E508092290
+ManifestType: installer
+ManifestVersion: 1.28.0
