@@ -1,34 +1,55 @@
 name: CI
 
+# Docs-only changes skip this; Checks still runs on them. release.yml dispatches this
+# workflow itself when a tagged commit has no run.
 on:
   push:
     branches: [main]
+    paths-ignore: ['**/*.md', '.claude/**', 'docs/**', 'packaging/**', '.githooks/**', 'LICENSE']
   pull_request:
+    paths-ignore: ['**/*.md', '.claude/**', 'docs/**', 'packaging/**', '.githooks/**', 'LICENSE']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  test:
+  build:
+    name: Test, build, install and uninstall
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Check tracked files
-        run: python scripts/check-repo.py
-      - name: Test scripts
-        run: python -m unittest discover -s scripts -p "test_*.py"
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --locked
+        with:
+          shared-key: ledgebar
+      - run: cargo test --locked --release
       - run: cargo build --release --locked
       - name: README matches the built exe
         run: python scripts/check-repo.py
-
-  installer:
-    name: Installer installs, then uninstalls without leftovers
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release --locked
       - run: pwsh scripts/build-installer.ps1
       - run: pwsh scripts/test-installer.ps1
+
+      - name: Collect files
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target\installer\ledgebar-setup.exe, target\release\ledgebar.exe, THIRD-PARTY-NOTICES.md dist\
+          foreach ($f in Get-ChildItem dist\*.exe) {
+            # Inno Setup のバージョン文字列は末尾が空白やヌル文字で埋められているので落としてから比べる
+            $v = $f.VersionInfo.ProductVersion.Trim([char]0, ' ')
+            if ($v -ne $version) { throw "$($f.Name) has version '$v', expected $version" }
+          }
+          Get-ChildItem dist\*.exe | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } |
+            Set-Content dist\SHA256SUMS.txt
+          Get-Content dist\SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ledgebar-${{ github.sha }}
+          path: dist/
+          retention-days: 30
