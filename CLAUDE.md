@@ -25,17 +25,6 @@ uv run --with pillow scripts/make-icon.py                 # assets/ledgebar.ico 
 起動中の exe はロックされていて `cargo build --release` が失敗する。先に止める（メニュー → Quit Ledgebar）。
 リリースの手順は `.claude/skills/release/SKILL.md`。
 
-## 構成
-
-- `src/main.rs` ウィンドウ、メッセージループ、メニューの切り替えループ。`src/layout.rs` 項目の並び（StickyWidths）
-- `src/render.rs` Direct2D / DirectWrite で layered ウィンドウに描く。`src/menu.rs` Win32 メニューと切り替えフック、HitMap
-- `src/plugin.rs` プラグインの検出と実行。`src/parse.rs` xbar 出力のパーサー
-- `src/autostart.rs` Start at Login（HKCU の Run キー）。`src/shortcut.rs` スタートメニューのショートカット
-- `build.rs` アイコン・版情報と、`examples/plugins/` のサンプルを exe に埋め込む
-- `installer/ledgebar.iss` Inno Setup。AppId の置き場所はここだけ
-- `packaging/winget/` winget-pkgs へ出すマニフェスト（`publish-release.py` が生成）。インストールは winget 前提
-- `plugins/` 開発用の個人フォルダ（コミットされない。xbar-plugins のプラグインを置いてよい）
-
 ## 規則と、それを強制しているもの
 
 規則を足すときは、まず設計・型・lint・テストで強制できないか考える。文章だけの規則は、強制できない判断に限る。
@@ -55,13 +44,8 @@ uv run --with pillow scripts/make-icon.py                 # assets/ledgebar.ico 
 | アンインストールで何も残さない、既定で自動起動を仕込まない | `scripts/test-installer.ps1`（CI） |
 | デモ GIF に個人情報（デスクトップ、トレイ、claude-today のメニュー）を映さない | `scripts/record-demo.py` だけが GIF と `docs/demo.gif.sha256` を作り、`check-repo.py` が照合する（手で撮った GIF は CI で落ちる） |
 
-強制できない判断（文章のみ）:
-
-- **本家 xbar への敬意。** 名前に「xbar」を入れない、後継を名乗らない、README のクレジット節
-  (Standing on the shoulders of xbar) を削らない、Mac の人には xbar を勧める。
-- **README の主張は確かめてから書く。** 互換表の Supported / Not yet、数字、他のツールについての記述。
-- **ユーザーのマウスやキーボードを動かす確認は、動かさない確認（`WindowFromPoint`、ffmpeg のキャプチャ）の後にする。**
-- 失敗の記録の続きは `.claude/rules/`（強制できていないものだけ残す）。
+強制できない判断は、触るファイルに応じて読まれる `.claude/rules/` にある（README と公開物、GUI の確かめ方、
+コード署名、CI と配布の罠）。新しく踏んだ罠はそこに足し、強制できたらこの表へ移して消す。
 
 ## 自律の範囲
 

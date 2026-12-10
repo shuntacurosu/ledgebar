@@ -20,8 +20,8 @@ paths:
 - **評判**: 「誰も知らないソースには署名できない」。実行ファイルには検証可能な評判が要る（数値基準なし、裁量）。
   → winget への登録、本家 #691 での報告、スターが付いてから申請する。
 - **全メンバーが MFA**（GitHub と SignPath）。書き込み権限のある bot アカウントもメンバーに数える。
-- **警告なしにシステム設定を変えない。** だからインストーラーの「ログイン時に起動」は初期値オフ
-  （winget の silent では画面が出ない）。初回起動のスタートメニューのショートカットは README に明記している。
+- **警告なしにシステム設定を変えない。** 自動起動の初期値オフは `test-installer.ps1` が強制。
+  初回起動で作るスタートメニューのショートカットは README に明記している。
 - **README の「Code signing policy」節**を消さない。承認されたら、帰属表記
   「Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)」
   に差し替える。承認前にこの表記を書くのは嘘になるので書かない。
