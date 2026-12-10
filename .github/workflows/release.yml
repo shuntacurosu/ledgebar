@@ -47,7 +47,9 @@ jobs:
           New-Item -ItemType Directory dist | Out-Null
           Copy-Item target\installer\ledgebar-setup.exe, target\release\ledgebar.exe dist\
           foreach ($f in Get-ChildItem dist\*.exe) {
-            if ($f.VersionInfo.ProductVersion -ne $env:VERSION) { throw "$($f.Name) has version $($f.VersionInfo.ProductVersion), expected $env:VERSION" }
+            # Inno Setup のバージョン文字列は末尾が空白やヌル文字で埋められているので落としてから比べる
+            $v = $f.VersionInfo.ProductVersion.Trim([char]0, ' ')
+            if ($v -ne $env:VERSION) { throw "$($f.Name) has version '$v', expected $env:VERSION" }
           }
           Get-ChildItem dist\*.exe | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } |
             Set-Content dist\SHA256SUMS.txt
