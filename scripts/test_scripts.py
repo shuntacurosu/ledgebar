@@ -52,3 +52,27 @@ class PackageManifests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublishRelease(unittest.TestCase):
+    pr = load("publish-release")
+
+    def test_rejects_a_prerelease(self):
+        # 実際の事故: v0.1.0 を --prerelease で出し、README の releases/latest のリンクが 404 になった
+        v010 = {"tag_name": "v0.1.0", "prerelease": True, "draft": False}
+        errors = self.pr.check_published(v010, latest_tag="(none)")
+        self.assertTrue(any("prerelease" in e for e in errors))
+        self.assertTrue(any("releases/latest" in e for e in errors))
+
+    def test_accepts_the_latest_full_release(self):
+        ok = {"tag_name": "v0.1.2", "prerelease": False, "draft": False}
+        self.assertEqual(self.pr.check_published(ok, latest_tag="v0.1.2"), [])
+
+    def test_notes_need_the_code_signing_policy_link_and_xbar_credit(self):
+        self.assertEqual(len(self.pr.check_notes("New stuff.")), 2)
+        good = "Thanks to xbar. See the [code signing policy](https://github.com/x/y#code-signing-policy)."
+        self.assertEqual(self.pr.check_notes(good), [])
+
+    def test_draft_must_carry_all_files(self):
+        draft = {"tag_name": "v9.9.9", "draft": True, "assets": [{"name": "ledgebar.exe"}]}
+        self.assertEqual(len(self.pr.check_draft(draft)), 2)

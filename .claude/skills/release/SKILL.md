@@ -19,15 +19,12 @@ description: Ledgebar の新しいバージョンを出す手順（バージョ�
 4. コミットして push し、タグを push する: `git tag vX.Y.Z; git push origin vX.Y.Z`
    タグと `Cargo.toml` のバージョンが違うと、ワークフローが止まる。
 5. `gh run watch` でワークフローを見届ける。ドラフトの Release に `ledgebar-setup.exe`、`ledgebar.exe`、`SHA256SUMS.txt` が付く。
-6. ドラフトのノートを書き換えて公開する。**prerelease にしない**（README の `releases/latest` が 404 になる）。
-   ノートには変更点、既知の未対応、本家へのクレジット、`SHA256SUMS.txt` のハッシュ、
-   README の「Code signing policy」節へのリンクを書く（SignPath の規約で、ダウンロードのページから参照させる必要がある）。
-   ```powershell
-   gh release edit vX.Y.Z --repo shuntacurosu/ledgebar --notes-file <notes.md> --draft=false --latest
-   ```
-7. `releases/latest/download/` から exe 2 つをダウンロードし直し、`SHA256SUMS.txt` と一致するか確かめる。
-8. `python scripts/package-manifests.py` で `packaging/winget/...` を生成し、`winget validate --manifest <dir>` を通してから、コミットして push する。
-9. winget: `packaging/winget/manifests/...` を microsoft/winget-pkgs の同じパスに置いて PR を出す（ユーザーのアカウントで）。
+6. ノートを書いて `python scripts/publish-release.py --notes <notes.md>` を実行する。スクリプトがやること:
+   ノートに Code signing policy へのリンクと xbar へのクレジットがあるか確認 → ドラフトに 3 ファイルがあるか確認 →
+   latest として公開（prerelease にはしない）→ releases/latest になったか確認 → ダウンロードし直して SHA256SUMS.txt と照合 →
+   winget マニフェストを生成して `winget validate`。
+7. `packaging/` をコミットして push する。
+8. winget: `packaging/winget/manifests/...` を microsoft/winget-pkgs の同じパスに置いて PR を出す（ユーザーのアカウントで）。
    - ローカル試験は `winget settings --enable LocalManifestFiles`（管理者）→ `winget install --manifest <dir>`。
    - **ユーザー単位のパッケージは、管理者の PowerShell からは `winget uninstall` できない**（winget の仕様）。普通の PowerShell で消す。
    - 初回の審査が通るまでは README に winget を書かない。
