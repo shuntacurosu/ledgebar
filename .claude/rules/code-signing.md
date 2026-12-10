@@ -34,3 +34,14 @@ paths:
 
 - release.yml に SignPath の GitHub Action を足す。組織 ID、プロジェクト、署名ポリシー、API トークン（secrets）が要る。
 - インストーラーは中の exe ごと署名し直せないので、二段にする。exe を署名 → その exe でインストーラーを作る → インストーラーを署名。
+
+## 申請フォーム（signpath.org/apply、HubSpot フォーム。2026-12-11 に読み取り）
+
+- **Download URL の欄の説明: 「このページに、プロジェクトが SignPath Foundation でコード署名していることが書かれていること」。**
+  申請の時点で README と Release のノートを、SignPath を使う旨の書き方に変える必要がある。
+- **Project Name の欄の説明: 「Google でこの名前を検索してプロジェクトがはっきり特定できること」。**
+- **Reputation（必須）: メディア掲載、ブログ、ダウンロード数、GitHub のインサイト、コミュニティでの議論など。**
+- その他の項目: Repository / Homepage / Privacy Policy / Wikipedia（任意）の URL、Tagline、Category（Productivity /
+  Developer Tools など）、Description、Maintainer Type（Individual maintainer(s)）、Build System（GitHub Actions）、
+  名前とメール（SignPath のアカウントになる）、Company Name（任意）、知ったきっかけ、行動規範と個人データ処理への同意。
+- 名前・メールなど個人の項目はユーザー本人が記入する。代わりに入れない。
