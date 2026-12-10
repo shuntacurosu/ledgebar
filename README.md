@@ -47,7 +47,7 @@ Ledgebar is an **independent, unofficial project**. It is not affiliated with or
 
 ## Quick start
 
-**With [Scoop](https://scoop.sh/)** (recommended, no SmartScreen prompt):
+**With [Scoop](https://scoop.sh/)** (recommended):
 
 ```powershell
 scoop bucket add ledgebar https://github.com/shuntacurosu/ledgebar
