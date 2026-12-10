@@ -12,13 +12,41 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
 use crate::image::Image;
+use std::collections::HashMap;
 
-pub const FONT_FAMILY: PCWSTR = w!("Segoe UI");
-pub const FONT_PX_AT_96DPI: f32 = 13.0;
+const DEFAULT_FAMILY: &str = "Segoe UI";
+const MONOSPACE_FAMILY: &str = "Consolas";
+const FONT_PX_AT_96DPI: f32 = 13.0;
+/// `size=` is in macOS points, relative to the 14 pt macOS menu bar font.
+const MAC_MENU_BAR_PT: f32 = 14.0;
+const SIZE_RATIO_RANGE: (f32, f32) = (0.5, 1.5);
 pub const PAD_PX_AT_96DPI: f32 = 10.0;
 const HOVER_INSET_Y_PX_AT_96DPI: f32 = 4.0;
 const HOVER_RADIUS_PX_AT_96DPI: f32 = 4.0;
 const IMAGE_GAP_PX_AT_96DPI: f32 = 4.0;
+
+#[derive(Clone, Copy, Default)]
+pub struct Font<'a> {
+    pub family: Option<&'a str>,
+    pub size_pt: Option<f32>,
+}
+
+pub fn font_px(size_pt: Option<f32>, scale: f32) -> f32 {
+    let ratio = size_pt.map_or(1.0, |s| (s / MAC_MENU_BAR_PT).clamp(SIZE_RATIO_RANGE.0, SIZE_RATIO_RANGE.1));
+    FONT_PX_AT_96DPI * ratio * scale
+}
+
+/// Plugins name macOS fonts (Menlo, Monaco, SF Mono, Helvetica) that Windows doesn't have.
+pub fn family_for<'a>(requested: Option<&'a str>, mut installed: impl FnMut(&str) -> bool) -> &'a str {
+    match requested {
+        None => DEFAULT_FAMILY,
+        Some(f) if installed(f) => f,
+        Some(f) if ["mono", "menlo", "monaco", "courier", "consol"].iter().any(|m| f.to_ascii_lowercase().contains(m)) => {
+            MONOSPACE_FAMILY
+        }
+        Some(_) => DEFAULT_FAMILY,
+    }
+}
 
 pub fn content_width(text_px: f32, image: Option<&Image>, scale: f32) -> f32 {
     match image {
@@ -37,6 +65,7 @@ pub enum Bg {
 
 pub struct Cell<'a> {
     pub text: &'a str,
+    pub font: Font<'a>,
     pub image: Option<&'a Image>,
     pub color: (u8, u8, u8),
     pub x0: f32,
@@ -47,7 +76,8 @@ pub struct Cell<'a> {
 pub struct Renderer {
     d2d: ID2D1Factory,
     dw: IDWriteFactory,
-    format: Option<(f32, IDWriteTextFormat)>,
+    formats: HashMap<(String, u32), IDWriteTextFormat>,
+    fonts: Option<IDWriteFontCollection>,
 }
 
 fn rgba(r: u8, g: u8, b: u8, a: f32) -> D2D1_COLOR_F {
@@ -59,24 +89,38 @@ impl Renderer {
         unsafe {
             let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
             let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
-            Ok(Self { d2d, dw, format: None })
+            Ok(Self { d2d, dw, formats: HashMap::new(), fonts: None })
         }
     }
 
-    fn format(&mut self, scale: f32) -> Result<IDWriteTextFormat> {
-        if let Some((s, f)) = &self.format {
-            if *s == scale {
-                return Ok(f.clone());
+    fn installed(&mut self, family: &str) -> bool {
+        if self.fonts.is_none() {
+            let mut c = None;
+            unsafe {
+                let _ = self.dw.GetSystemFontCollection(&mut c, false);
             }
+            self.fonts = c;
+        }
+        let Some(fonts) = &self.fonts else { return false };
+        let (mut index, mut exists) = (0, BOOL(0));
+        unsafe { fonts.FindFamilyName(&HSTRING::from(family), &mut index, &mut exists).is_ok() && exists.as_bool() }
+    }
+
+    fn format(&mut self, font: Font, scale: f32) -> Result<IDWriteTextFormat> {
+        let px = font_px(font.size_pt, scale);
+        let family = family_for(font.family, |f| self.installed(f)).to_string();
+        let key = (family, px.to_bits());
+        if let Some(f) = self.formats.get(&key) {
+            return Ok(f.clone());
         }
         let f = unsafe {
             let f = self.dw.CreateTextFormat(
-                FONT_FAMILY,
+                &HSTRING::from(key.0.as_str()),
                 None,
                 DWRITE_FONT_WEIGHT_NORMAL,
                 DWRITE_FONT_STYLE_NORMAL,
                 DWRITE_FONT_STRETCH_NORMAL,
-                FONT_PX_AT_96DPI * scale,
+                px,
                 w!(""),
             )?;
             f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
@@ -84,18 +128,18 @@ impl Renderer {
             f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
             f
         };
-        self.format = Some((scale, f.clone()));
+        self.formats.insert(key, f.clone());
         Ok(f)
     }
 
-    fn layout(&mut self, text: &str, w: f32, h: f32, scale: f32) -> Result<IDWriteTextLayout> {
-        let f = self.format(scale)?;
+    fn layout(&mut self, text: &str, font: Font, w: f32, h: f32, scale: f32) -> Result<IDWriteTextLayout> {
+        let f = self.format(font, scale)?;
         let wide: Vec<u16> = text.encode_utf16().collect();
         unsafe { self.dw.CreateTextLayout(&wide, &f, w, h) }
     }
 
-    pub fn measure_px(&mut self, text: &str, scale: f32) -> f32 {
-        self.layout(text, 10_000.0, 100.0, scale)
+    pub fn measure_px(&mut self, text: &str, font: Font, scale: f32) -> f32 {
+        self.layout(text, font, 10_000.0, 100.0, scale)
             .and_then(|l| unsafe {
                 let mut m = DWRITE_TEXT_METRICS::default();
                 l.GetMetrics(&mut m)?;
@@ -172,7 +216,7 @@ impl Renderer {
                 }
                 let (mut text_x0, mut text_x1) = (c.x0, c.x1);
                 if let Some(img) = c.image {
-                    let text_px = self.measure_px(c.text, scale);
+                    let text_px = self.measure_px(c.text, c.font, scale);
                     let left = ((c.x0 + c.x1 - content_width(text_px, Some(img), scale)) / 2.0).round();
                     let top = ((h as f32 - img.h as f32) / 2.0).round();
                     let props = D2D1_BITMAP_PROPERTIES {
@@ -197,7 +241,7 @@ impl Renderer {
                     text_x0 = left + img.w as f32 + IMAGE_GAP_PX_AT_96DPI * scale;
                     text_x1 = text_x0 + text_px;
                 }
-                let layout = self.layout(c.text, text_x1 - text_x0, h as f32, scale)?;
+                let layout = self.layout(c.text, c.font, text_x1 - text_x0, h as f32, scale)?;
                 let brush = rt.CreateSolidColorBrush(&rgba(c.color.0, c.color.1, c.color.2, 1.0), None)?;
                 rt.DrawTextLayout(
                     windows_numerics::Vector2 { x: text_x0, y: 0.0 },
@@ -230,5 +274,28 @@ impl Renderer {
             let _ = DeleteDC(mem);
             res
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn size_is_relative_to_the_mac_menu_bar_and_bounded() {
+        assert_eq!(font_px(None, 1.0), FONT_PX_AT_96DPI);
+        assert_eq!(font_px(Some(14.0), 1.5), FONT_PX_AT_96DPI * 1.5);
+        assert_eq!(font_px(Some(7.0), 1.0), FONT_PX_AT_96DPI * 0.5);
+        assert_eq!(font_px(Some(80.0), 1.0), FONT_PX_AT_96DPI * 1.5);
+    }
+
+    #[test]
+    fn mac_only_fonts_fall_back_by_kind() {
+        let installed = |f: &str| f == "Courier New";
+        assert_eq!(family_for(None, installed), DEFAULT_FAMILY);
+        assert_eq!(family_for(Some("Courier New"), installed), "Courier New");
+        assert_eq!(family_for(Some("Menlo"), installed), MONOSPACE_FAMILY);
+        assert_eq!(family_for(Some("SF Mono"), installed), MONOSPACE_FAMILY);
+        assert_eq!(family_for(Some("HelveticaNeue-Light"), installed), DEFAULT_FAMILY);
     }
 }

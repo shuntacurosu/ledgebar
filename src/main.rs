@@ -19,7 +19,7 @@ mod vars;
 use menu::{Action, HITMAP, HitMap, Menu, Outcome};
 use plugin::{Plugin, RunResult};
 use layout::{Need, Span};
-use render::{Bg, Cell, PAD_PX_AT_96DPI, Renderer};
+use render::{Bg, Cell, Font, PAD_PX_AT_96DPI, Renderer};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -62,6 +62,14 @@ struct Label {
     text: String,
     color: (u8, u8, u8),
     image: Option<(String, image::Kind)>,
+    family: Option<String>,
+    size_pt: Option<f32>,
+}
+
+impl Label {
+    fn font(&self) -> Font<'_> {
+        Font { family: self.family.as_deref(), size_pt: self.size_pt }
+    }
 }
 
 struct Slot {
@@ -279,12 +287,26 @@ impl App {
         let r = e.result.as_ref()?;
         if r.output.header.is_empty() {
             let stem = name.split('.').next().unwrap_or(name);
-            return Some(Label { key: name.to_string(), text: format!("⚠ {stem}"), color: ERROR_COLOR, image: None });
+            return Some(Label {
+                key: name.to_string(),
+                text: format!("⚠ {stem}"),
+                color: ERROR_COLOR,
+                image: None,
+                family: None,
+                size_pt: None,
+            });
         }
         let h = &r.output.header[self.cycle % r.output.header.len()];
         let color = h.param("color").and_then(parse::parse_color).unwrap_or(self.fg());
         let image = image::of(&h.params).map(|(b64, kind)| (b64.to_string(), kind));
-        Some(Label { key: name.to_string(), text: h.text.clone(), color, image })
+        Some(Label {
+            key: name.to_string(),
+            text: h.text.clone(),
+            color,
+            image,
+            family: h.param("font").map(String::from),
+            size_pt: h.param("size").and_then(|s| s.parse().ok()).filter(|s: &f32| *s > 0.0),
+        })
     }
 
     fn image(&mut self, b64: &str, kind: &image::Kind, scale: f32) -> Option<Rc<image::Image>> {
@@ -323,7 +345,7 @@ impl App {
             .zip(&images)
             .map(|(l, img)| Need {
                 key: l.key.clone(),
-                width: render::content_width(self.renderer.measure_px(&l.text, scale), img.as_deref(), scale)
+                width: render::content_width(self.renderer.measure_px(&l.text, l.font(), scale), img.as_deref(), scale)
                     + 2.0 * PAD_PX_AT_96DPI * scale,
             })
             .collect();
@@ -351,6 +373,7 @@ impl App {
             .enumerate()
             .map(|(i, ((l, s), img))| Cell {
                 text: &l.text,
+                font: l.font(),
                 color: l.color,
                 image: img.as_deref(),
                 x0: s.x0,

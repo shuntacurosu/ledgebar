@@ -133,12 +133,13 @@ You only need an interpreter for the plugins that use it. Ledgebar itself needs 
 | Refresh interval in the filename (`ms` `s` `m` `h` `d`) | `alternate=` |
 | Multi-line titles, cycled | `:emoji:` shortcodes, ANSI colors |
 | Color emoji (DirectWrite) | |
-| `---` menu, `--` submenus, separators | `font=` / `size=` |
+| `---` menu, `--` submenus, separators | `font=` / `size=` in menus |
 | `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | `<xbar.var>` settings UI |
 | `color` (taskbar text), `length`, `trim`, `disabled` | `color` on menu items, plugin browser / installer |
 | `XBARDarkMode` / `BitBarDarkMode` env vars | Multiple monitors, auto-hide taskbar |
 | `<xbar.var>` defaults and `.vars.json` values | |
 | `image=` / `templateImage=` (PNG, JPEG, GIF) on the taskbar and in menus | |
+| `font=` / `size=` on the taskbar (Mac-only fonts such as Menlo fall back to Consolas) | |
 
 Something you rely on is missing? Please [open an issue](../../issues). Plugin compatibility is the top priority.
 
