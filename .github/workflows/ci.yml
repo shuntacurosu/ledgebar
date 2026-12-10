@@ -27,7 +27,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: ledgebar
-          key: debug-tests-release-build
+          # Bump to start a fresh cache: an exact key match never saves, so a cache made by
+          # an older set of steps keeps missing whatever those steps didn't build.
+          prefix-key: v1-debug-and-release
       - run: cargo test --locked
       - run: cargo build --release --locked
       - name: README matches the built exe
