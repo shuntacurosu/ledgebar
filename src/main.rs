@@ -46,10 +46,8 @@ const RESCAN: Duration = Duration::from_secs(3);
 const MARGIN_PX: f32 = 8.0; // 通知領域との隙間
 const ERROR_COLOR: (u8, u8, u8) = (255, 138, 128);
 
-const EXAMPLES: &[(&str, &str)] = &[
-    ("claude-today.2m.py", include_str!("../plugins/claude-today.2m.py")),
-    ("sys.10s.ps1", include_str!("../plugins/sys.10s.ps1")),
-];
+// build.rs が examples/plugins/ から生成する EXAMPLES
+include!(concat!(env!("OUT_DIR"), "/examples.rs"));
 
 struct Entry {
     plugin: Plugin,

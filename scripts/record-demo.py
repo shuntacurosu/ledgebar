@@ -4,7 +4,8 @@ Usage (Ledgebar running, ffmpeg on PATH, don't touch the mouse for ~15 s):
     python scripts/record-demo.py [out.gif]
 
 The official demo uses four plugins, in this order:
-    claude-today.2m.py (bundled), ethusd.1m.sh and fuzzyclock.1s.py (from xbar-plugins), sys.10s.ps1 (bundled)
+    claude-today.2m.py and sys.10s.ps1 (examples/plugins), ethusd.1m.sh and fuzzyclock.1s.py (from xbar-plugins),
+    all copied into the plugin folder Ledgebar is using
 
 Privacy:
 - A plain gradient window is placed behind the recorded area, so your desktop and open windows don't show.

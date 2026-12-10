@@ -11,7 +11,7 @@ Windows のトレイアイコンは文字を出せないので、タスクバー
 ```powershell
 cargo build --release          # target\release\ledgebar.exe（約 400 KB）
 cargo test                     # パーサー、更新間隔、自動起動のレジストリ
-$env:LEDGEBAR_PLUGINS = "$PWD\plugins"; .\target\release\ledgebar.exe   # 開発中はリポジトリの plugins\ を使う
+$env:LEDGEBAR_PLUGINS = "$PWD\plugins"; .\target\release\ledgebar.exe   # 開発用の個人フォルダ plugins\（コミットされない）を使う
 python scripts/record-demo.py  # docs/demo.gif を撮り直す（Ledgebar 起動中、約 15 秒マウスを動かす）
 python scripts/package-manifests.py <version>   # リリース後に winget のマニフェストを生成
 uv run --with pillow scripts/make-icon.py        # assets/ledgebar.ico と docs/icon.png を描き直す
@@ -32,7 +32,8 @@ CI（`.github/workflows/ci.yml`）は `RUSTFLAGS=-D warnings` で警告をエラ
 - `src/plugin.rs`  プラグインの検出と実行（1 プラグイン 1 スレッド）
 - `src/parse.rs`  xbar 出力のパーサー
 - `src/autostart.rs`  HKCU の Run キーによるログイン時起動
-- `plugins/`  同梱サンプル 2 本だけを追跡（exe にも埋め込まれ、初回起動で書き出す）
+- `examples/plugins/`  同梱サンプル。build.rs が自動で exe に埋め込み、初回起動で書き出す
+- `plugins/`  開発用の個人プラグインフォルダ。丸ごと `.gitignore` 済み（本家のプラグインを置いてよい）
 - `src/shortcut.rs`  スタートメニューのショートカット（Quit 後に Windows キーの検索で戻れるように）
 - `build.rs`  アイコンとバージョン情報（製品名、バージョン、著作権）を exe に埋め込む。バージョンは Cargo.toml から取る
 - `installer/ledgebar.iss`  Inno Setup のインストーラー（ユーザー単位、管理者不要）。アンインストールで
@@ -45,7 +46,7 @@ CI（`.github/workflows/ci.yml`）は `RUSTFLAGS=-D warnings` で警告をエラ
 - **本家 xbar への敬意。** 名前に「xbar」を入れない、後継を名乗らない、README のクレジット節
   (Standing on the shoulders of xbar) を削らない。Mac の人には xbar を勧める姿勢を保つ。
 - **xbar-plugins のプラグインは同梱しない。** リポジトリ全体のライセンスがなく、権利は各作者にある。
-  `plugins/` は `.gitignore` で自作サンプル以外を除外している。
+  開発用の `plugins/` は丸ごと `.gitignore` 済み。同梱するのは `examples/plugins/` の自作サンプルだけ。
 - **デモや画像に個人情報を出さない。** claude-today のメニューにはプロジェクト名が出るので開かない。
   デスクトップやトレイアイコンも映さない（`scripts/record-demo.py` が対策済み。手で撮らない）。
 - **GUI の確認でユーザーのマウスを動かす前に一言断る。** 動かさずに済む確認

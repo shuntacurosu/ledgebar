@@ -2,6 +2,26 @@
 //! スタートメニュー、タスクマネージャー、エクスプローラーのプロパティで「Ledgebar」として見えるようにする。
 
 fn main() {
+    embed_resources();
+    embed_examples();
+}
+
+/// examples/plugins/ の中身を、初回起動で書き出すサンプルとして exe に埋め込む。
+/// ファイルを置くだけで入り、一覧を手で同期しない
+fn embed_examples() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples").join("plugins");
+    let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file()).collect();
+    files.sort();
+    let entries: String = files
+        .iter()
+        .map(|p| format!("    ({:?}, include_str!({:?})),\n", p.file_name().unwrap().to_str().unwrap(), p.display().to_string()))
+        .collect();
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("examples.rs");
+    std::fs::write(out, format!("pub const EXAMPLES: &[(&str, &str)] = &[\n{entries}];\n")).unwrap();
+    println!("cargo:rerun-if-changed=examples/plugins");
+}
+
+fn embed_resources() {
     let version = env!("CARGO_PKG_VERSION");
     let mut parts: Vec<u16> = version.split('.').map(|p| p.parse().unwrap_or(0)).collect();
     parts.resize(4, 0);
