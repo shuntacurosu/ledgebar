@@ -20,3 +20,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
       - run: cargo build --release --locked
+
+  installer:
+    # インストールとアンインストールを往復して、残る物と自動起動の初期値を確かめる
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - run: pwsh scripts/build-installer.ps1
+      - run: pwsh scripts/test-installer.ps1

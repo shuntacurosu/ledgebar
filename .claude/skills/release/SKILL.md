@@ -11,11 +11,8 @@ description: Ledgebar の新しいバージョンを出す手順（バージョ�
 1. `python scripts/bump-version.py X.Y.Z` でバージョンを上げる（Cargo.toml と Cargo.lock）。手で書き換えない。
    バージョンの置き場所は Cargo.toml だけで、exe・インストーラー・winget マニフェストはそこから読む。
 2. CI と同じ条件で確かめる: `$env:RUSTFLAGS='-D warnings'; cargo test --locked; cargo build --release --locked`
-3. インストーラーを手元で試すなら（起動中の Ledgebar は止める）:
-   `& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=X.Y.Z installer\ledgebar.iss`
-   → `target\installer\ledgebar-setup.exe /VERYSILENT /SUPPRESSMSGBOXES` → `unins000.exe` で消す。
-   - PowerShell の `Start-Process -Wait` は、インストーラーが最後に起動した Ledgebar の終了まで待って固まる。`$p.WaitForExit()` を使う。
-   - 試験で作られた `%APPDATA%\Ledgebar` は消して元に戻す。
+3. インストーラーを手元で試すなら（起動中の Ledgebar は止まる）: `cargo build --release; pwsh scripts/build-installer.ps1; pwsh scripts/test-installer.ps1`
+   CI も同じ 2 つのスクリプトで、毎回インストールとアンインストールを往復している。
 4. コミットして push し、タグを push する: `git tag vX.Y.Z; git push origin vX.Y.Z`
    タグと `Cargo.toml` のバージョンが違うと、ワークフローが止まる。
 5. `gh run watch` でワークフローを見届ける。ドラフトの Release に `ledgebar-setup.exe`、`ledgebar.exe`、`SHA256SUMS.txt` が付く。

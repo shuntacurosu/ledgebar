@@ -18,7 +18,8 @@ python scripts/bump-version.py <version>         # バージョンを上げる�
 python scripts/package-manifests.py              # リリース後に winget のマニフェストを生成（版数と AppId は自動で読む）
 python -m unittest discover -s scripts -p "test_*.py"   # スクリプトのテスト（CI でも実行）
 uv run --with pillow scripts/make-icon.py        # assets/ledgebar.ico と docs/icon.png を描き直す
-& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=<version> installer\ledgebar.iss   # target\installer\ledgebar-setup.exe
+pwsh scripts/build-installer.ps1                 # target\installer\ledgebar-setup.exe（版数は Cargo.toml から）
+pwsh scripts/test-installer.ps1                  # インストールとアンインストールを往復して検査（CI でも実行）
 ```
 
 CI（`.github/workflows/ci.yml`）は `RUSTFLAGS=-D warnings` で警告をエラーにする。手元でも同じ条件で通してから push する。
