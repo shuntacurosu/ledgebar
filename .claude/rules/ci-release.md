@@ -19,3 +19,4 @@ paths:
 | インストーラーで SmartScreen の「PC が保護されました」 | 未署名。評判がリリースごとにゼロに戻る | 当面は「詳細情報 → 実行」。根本策はコード署名（`code-signing.md`） |
 | Git Bash から起動した pwsh で `cargo` が見つからない | `~/.cargo/bin` が Git Bash の PATH に無い | PATH を読み直した PowerShell から実行する |
 | CI のランナーで `Set-ItemProperty` が Run キーを見つけられない | GitHub の Windows ランナーには `HKCU\...\CurrentVersion\Run` キーがそもそも無い（アプリの `RegSetKeyValueW` はキーごと作るので影響なし） | テストで値を書く前に `New-Item -Force` でキーを作る |
+| Python で書き換えたファイルを Write ツールで上書きできない | ツールが「読み込み後に変更された」と判定する（前回の Read 以降に別の手段で変えたため） | Write の前に Read し直す。番号付きの手順などは Python で部分置換せず、読み直して書き直す |
