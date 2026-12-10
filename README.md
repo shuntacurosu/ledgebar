@@ -33,7 +33,7 @@ Windows users have asked for it [since 2021](https://github.com/matryer/xbar/iss
 - **Your xbar plugins, unchanged.** Bash, Python, Node, Ruby, plus PowerShell and batch files.
 - **Menus that feel native.** These are real Win32 menus with Windows 11 dark mode. As on a Mac menu bar, you can slide the mouse from one item to the next to switch menus.
 - **Nothing gets hacked into Explorer.** There is no DLL injection and no taskbar patching. Ledgebar is a separate window that stays above the taskbar.
-- **One tiny exe.** It's written in Rust, about 400 KB, and needs no runtime. Text is drawn with DirectWrite, so color emoji work.
+- **One tiny exe.** It's written in Rust, about 530 KB, and needs no runtime. Text is drawn with DirectWrite, so color emoji work.
 
 ## 🙏 Standing on the shoulders of xbar
 
@@ -55,7 +55,7 @@ Two example plugins appear next to the clock: today's Claude Code token usage an
 
 To uninstall, use **Settings → Apps**. It removes Ledgebar, its Start Menu shortcut and the Start at Login entry. Your plugins in `%APPDATA%\Ledgebar\plugins` are kept.
 
-Prefer no installer? [`ledgebar.exe`](../../releases/latest/download/ledgebar.exe) (about 400 KB) runs on its own too. On its first run it adds a Start Menu shortcut so you can find it again; delete the shortcut if you don't want it, and Ledgebar won't recreate it.
+Prefer no installer? [`ledgebar.exe`](../../releases/latest/download/ledgebar.exe) (about 530 KB) runs on its own too. On its first run it adds a Start Menu shortcut so you can find it again; delete the shortcut if you don't want it, and Ledgebar won't recreate it.
 
 Release files are built by GitHub Actions from this repository. See the [code signing policy](#code-signing-policy).
 
