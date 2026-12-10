@@ -9,7 +9,9 @@
     python .claude/skills/verify-ledgebar/drive.py slide <i>
     python .claude/skills/verify-ledgebar/drive.py menus
     python .claude/skills/verify-ledgebar/drive.py menu-key <down|up|enter|esc> [count]
-    python .claude/skills/verify-ledgebar/drive.py shot <name>
+    python .claude/skills/verify-ledgebar/drive.py shot <name> [taskbar index]
+    python .claude/skills/verify-ledgebar/drive.py bars
+    python .claude/skills/verify-ledgebar/drive.py autohide   # turns taskbar auto-hide on, then restores it
     python .claude/skills/verify-ledgebar/drive.py collect <file in the plugin folder>
     python .claude/skills/verify-ledgebar/drive.py cleanup
 
@@ -73,6 +75,87 @@ def class_at(x, y):
 def taskbar():
     tb = u.FindWindowW("Shell_TrayWnd", None)
     return rect(tb), rect(u.FindWindowExW(tb, None, "TrayNotifyWnd", None)).left
+
+
+def all_taskbars():
+    """The primary taskbar first, then the secondary ones."""
+    found, prev = [u.FindWindowW("Shell_TrayWnd", None)], None
+    while h := u.FindWindowExW(None, prev, "Shell_SecondaryTrayWnd", None):
+        found.append(h)
+        prev = h
+    return found
+
+
+def ledgebar_span(tb):
+    mid = (tb.top + tb.bottom) // 2
+    xs = [x for x in range(tb.left, tb.right) if class_at(x, mid) == "LedgebarWindow"]
+    return (xs[0], xs[-1]) if xs else None
+
+
+class APPBARDATA(ctypes.Structure):
+    _fields_ = [("cbSize", w.DWORD), ("hWnd", w.HWND), ("uCallbackMessage", w.UINT), ("uEdge", w.UINT),
+                ("rc", w.RECT), ("lParam", w.LPARAM)]
+
+
+def appbar(msg, value=0):
+    d = APPBARDATA(cbSize=ctypes.sizeof(APPBARDATA), hWnd=u.FindWindowW("Shell_TrayWnd", None), lParam=value)
+    return ctypes.windll.shell32.SHAppBarMessage(msg, ctypes.byref(d))
+
+
+def ledgebar_windows():
+    found = []
+    proc = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+
+    def each(h, _):
+        buf = ctypes.create_unicode_buffer(64)
+        u.GetClassNameW(h, buf, 64)
+        if buf.value == "LedgebarWindow":
+            r = rect(h)
+            found.append({"visible": bool(u.IsWindowVisible(h)), "rect": [r.left, r.top, r.right, r.bottom]})
+        return True
+
+    u.EnumWindows(proc(each), 0)
+    return found
+
+
+def cmd_autohide():
+    """ABM_GETSTATE / ABM_SETSTATE; bit 1 is auto-hide. The user's setting is restored even on failure."""
+    tb = rect(u.FindWindowW("Shell_TrayWnd", None))
+    span = ledgebar_span(tb)
+    if not span:
+        fail("no LedgebarWindow on the primary taskbar")
+    away, edge, on_bar = (tb.left + tb.right) // 2, (tb.left + tb.right) // 2, (span[0] + span[1]) // 2
+    mid_y = (tb.top + tb.bottom) // 2
+    primary = lambda: next(b for b in ledgebar_windows() if tb.left <= b["rect"][0] < tb.right)
+    original = appbar(4)
+    steps = []
+    try:
+        u.SetCursorPos(away, tb.top - 600)
+        tap(0x12)
+        u.SetForegroundWindow(u.FindWindowW("Progman", None))
+        appbar(10, original | 1)
+        for name, pos, wait in [("hidden", (away, tb.top - 600), 2.5), ("revealed", (edge, tb.bottom - 1), 1.5),
+                                ("held on the bar", (on_bar, mid_y), 3.0), ("hidden again", (away, tb.top - 600), 2.5)]:
+            u.SetCursorPos(*pos)
+            time.sleep(wait)
+            t = rect(u.FindWindowW("Shell_TrayWnd", None))
+            steps.append({"step": name, "taskbar_top": t.top, "bar": primary()})
+    finally:
+        appbar(10, original)
+        time.sleep(1.5)
+    expect = {"hidden": False, "revealed": True, "held on the bar": True, "hidden again": False}
+    ok = all(s["bar"]["visible"] == expect[s["step"]] for s in steps) and appbar(4) == original
+    out(ok=ok, restored_state=appbar(4), steps=steps)
+
+
+def cmd_bars():
+    rows = []
+    for h in all_taskbars():
+        tb = rect(h)
+        span = ledgebar_span(tb)
+        rows.append({"taskbar": [tb.left, tb.top, tb.right, tb.bottom],
+                     "bar": list(span) if span else None})
+    out(ok=all(r["bar"] for r in rows), bars=rows)
 
 
 def ledgebar_processes():
@@ -207,10 +290,13 @@ def cmd_hit():
     out(ok=not misses, left=left, right=right, rows=rows, misses=misses[:10])
 
 
-def cmd_shot(name):
+def cmd_shot(name, taskbar_index=0):
     run = load_run()
     tb, tray_left = taskbar()
-    x0 = max(tray_left - 700, 0)
+    if taskbar_index:
+        tb = rect(all_taskbars()[taskbar_index])
+        tray_left = tb.right - MENU_OVERHANG_PX
+    x0 = max(tray_left - 700, tb.left)
     x1 = min(tray_left + MENU_OVERHANG_PX, tb.right)
     path = Path(run["evidence"]) / f"{name}.png"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "gdigrab", "-offset_x", str(x0),
@@ -271,7 +357,11 @@ def main():
         time.sleep(0.4)
         out(ok=True, menus=visible_menus())
     elif c == "shot":
-        cmd_shot(args[0])
+        cmd_shot(args[0], int(args[1]) if len(args) > 1 else 0)
+    elif c == "bars":
+        cmd_bars()
+    elif c == "autohide":
+        cmd_autohide()
     elif c == "collect":
         run = load_run()
         src = PLUGINS / args[0]

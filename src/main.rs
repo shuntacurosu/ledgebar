@@ -1,5 +1,5 @@
-//! Windows のトレイアイコンは文字を出せないので、タスクバーを owner にした最前面の
-//! layered ウィンドウを通知領域の左に重ね、そこにプラグインの 1 行目を描く。
+//! Windows のトレイアイコンは文字を出せないので、タスクバーごとに、それを owner にした最前面の
+//! layered ウィンドウを通知領域（2 枚目以降のタスクバーでは時計）の左に重ね、プラグインの 1 行目を描く。
 //! 所有されたウィンドウは常に owner より上に置かれるので、タスクバーをクリックしても潜らない。
 
 #![windows_subsystem = "windows"]
@@ -7,6 +7,7 @@
 #![deny(unreachable_patterns, non_snake_case)]
 
 mod autostart;
+mod bar;
 mod emoji;
 mod image;
 mod layout;
@@ -34,6 +35,7 @@ use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::LibraryLoader::*;
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -79,7 +81,53 @@ struct Slot {
     x1: i32,
 }
 
+struct Bar {
+    taskbar: HWND,
+    hwnd: HWND,
+    widths: layout::StickyWidths,
+    hover: Option<usize>,
+    tracking_leave: bool,
+    visible: bool,
+    origin: (i32, i32),
+    height: i32,
+    slots: Vec<Slot>,
+}
+
+impl Bar {
+    fn scale(&self) -> f32 {
+        let dpi = unsafe { GetDpiForWindow(self.taskbar) };
+        if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 }
+    }
+
+    fn hit_map(&self) -> HitMap {
+        HitMap {
+            left: self.origin.0,
+            top: self.origin.1,
+            height: self.height,
+            slots: self.slots.iter().map(|s| (s.x0, s.x1)).collect(),
+        }
+    }
+
+    fn slot_at(&self, x: i32) -> Option<usize> {
+        self.slots.iter().position(|s| s.x0 <= x && x < s.x1)
+    }
+
+    fn index_at_screen(&self, p: POINT) -> Option<usize> {
+        self.hit_map().hit(p.x, p.y)
+    }
+
+    fn hide(&mut self) {
+        if self.visible {
+            unsafe {
+                let _ = ShowWindow(self.hwnd, SW_HIDE);
+            }
+            self.visible = false;
+        }
+    }
+}
+
 struct App {
+    /// Message-only window: the timer, plugin results and Quit. Bars come and go with monitors.
     hwnd: HWND,
     dir: PathBuf,
     dark: bool,
@@ -88,17 +136,13 @@ struct App {
     rx: Receiver<(PathBuf, RunResult)>,
     renderer: Renderer,
     images: image::Cache,
-    widths: layout::StickyWidths,
-    hover: Option<usize>,
-    open_menu: Option<usize>,
-    tracking_leave: bool,
+    bars: Vec<Bar>,
+    trays: bar::TrayFinder,
+    taskbar_moves: Option<(u32, HWINEVENTHOOK)>,
+    open_menu: Option<(HWND, usize)>,
     cycle: usize,
     next_cycle: Instant,
     next_scan: Instant,
-    taskbar: HWND,
-    visible: bool,
-    origin: (i32, i32),
-    slots: Vec<Slot>,
 }
 
 thread_local! {
@@ -111,11 +155,6 @@ fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 }
 
 fn is_dark_mode() -> bool {
-    match std::env::var("LEDGEBAR_THEME").as_deref() {
-        Ok("dark") => return true,
-        Ok("light") => return false,
-        _ => {}
-    }
     match std::env::var("LEDGEBAR_THEME").as_deref() {
         Ok("dark") => return true,
         Ok("light") => return false,
@@ -152,15 +191,7 @@ fn enable_dark_menus() {
     }
 }
 
-fn window_rect(h: HWND) -> RECT {
-    let mut r = RECT::default();
-    unsafe {
-        let _ = GetWindowRect(h, &mut r);
-    }
-    r
-}
-
-fn foreground_is_fullscreen() -> bool {
+fn fullscreen_on_monitor_of(taskbar: HWND) -> bool {
     unsafe {
         let fg = GetForegroundWindow();
         if fg.is_invalid() {
@@ -169,15 +200,11 @@ fn foreground_is_fullscreen() -> bool {
         let mut cls = [0u16; 64];
         let n = GetClassNameW(fg, &mut cls) as usize;
         let cls = String::from_utf16_lossy(&cls[..n]);
-        if matches!(cls.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd") {
+        if matches!(cls.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") {
             return false;
         }
-        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-        let mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
-        if !GetMonitorInfoW(mon, &mut mi).as_bool() {
-            return false;
-        }
-        window_rect(fg) == mi.rcMonitor
+        MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST) == MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST)
+            && bar::window_rect(fg) == bar::monitor_rect(fg)
     }
 }
 
@@ -227,20 +254,108 @@ fn cursor_pos() -> POINT {
     p
 }
 
+const CLASS: PCWSTR = w!("LedgebarWindow");
+
+fn create_bar_window(taskbar: HWND) -> Option<HWND> {
+    unsafe {
+        let hinst = GetModuleHandleW(None).ok()?;
+        let hwnd = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+            CLASS,
+            w!("Ledgebar"),
+            WS_POPUP,
+            0,
+            0,
+            1,
+            1,
+            None,
+            None,
+            Some(hinst.into()),
+            None,
+        )
+        .ok()?;
+        SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, taskbar.0 as isize);
+        Some(hwnd)
+    }
+}
+
+/// Explorer moves an auto-hidden taskbar in steps; following each move keeps the bar on it.
+unsafe extern "system" fn on_location_change(
+    _hook: HWINEVENTHOOK,
+    _event: u32,
+    hwnd: HWND,
+    id_object: i32,
+    _id_child: i32,
+    _thread: u32,
+    _time: u32,
+) {
+    if id_object == OBJID_WINDOW.0 {
+        with_app(|app| {
+            if app.bars.iter().any(|b| b.taskbar == hwnd) {
+                app.render();
+            }
+        });
+    }
+}
+
 impl App {
-    fn scale(&self) -> f32 {
-        let dpi = unsafe { GetDpiForWindow(self.taskbar) };
-        if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 }
+    fn sync_bars(&mut self) {
+        let taskbars = bar::taskbars();
+        let (gone, kept): (Vec<Bar>, Vec<Bar>) =
+            std::mem::take(&mut self.bars).into_iter().partition(|b| !taskbars.contains(&b.taskbar));
+        for b in gone {
+            unsafe {
+                let _ = DestroyWindow(b.hwnd);
+            }
+        }
+        self.bars = kept;
+        for tb in &taskbars {
+            if !self.bars.iter().any(|b| b.taskbar == *tb) {
+                if let Some(hwnd) = create_bar_window(*tb) {
+                    self.bars.push(Bar {
+                        taskbar: *tb,
+                        hwnd,
+                        widths: layout::StickyWidths::default(),
+                        hover: None,
+                        tracking_leave: false,
+                        visible: false,
+                        origin: (0, 0),
+                        height: 0,
+                        slots: vec![],
+                    });
+                }
+            }
+        }
+        self.trays.watch(taskbars.get(1..).unwrap_or_default());
+        self.watch_taskbar_moves(taskbars.first().copied());
     }
 
-    fn attach_to_taskbar(&mut self) {
-        let tb = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.unwrap_or_default();
-        if !tb.is_invalid() && tb != self.taskbar {
-            // Explorer が再起動するとタスクバーのハンドルが変わるので、そのたびに付け直す
-            self.taskbar = tb;
+    fn watch_taskbar_moves(&mut self, primary: Option<HWND>) {
+        let mut pid = 0;
+        if let Some(tb) = primary {
+            unsafe { GetWindowThreadProcessId(tb, Some(&mut pid)) };
+        }
+        if self.taskbar_moves.map(|(p, _)| p) == Some(pid) || pid == 0 {
+            return;
+        }
+        if let Some((_, h)) = self.taskbar_moves.take() {
             unsafe {
-                SetWindowLongPtrW(self.hwnd, GWLP_HWNDPARENT, tb.0 as isize);
+                let _ = UnhookWinEvent(h);
             }
+        }
+        let hook = unsafe {
+            SetWinEventHook(
+                EVENT_OBJECT_LOCATIONCHANGE,
+                EVENT_OBJECT_LOCATIONCHANGE,
+                None,
+                Some(on_location_change),
+                pid,
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            )
+        };
+        if !hook.is_invalid() {
+            self.taskbar_moves = Some((pid, hook));
         }
     }
 
@@ -253,7 +368,9 @@ impl App {
         let gone: Vec<String> = self.entries.keys().filter(|k| !names.contains(k)).cloned().collect();
         for k in &gone {
             self.entries.remove(k);
-            self.widths.forget(k);
+            for b in &mut self.bars {
+                b.widths.forget(k);
+            }
         }
         let removed = !gone.is_empty();
         for (path, name) in found.into_iter().zip(names) {
@@ -329,24 +446,23 @@ impl App {
     }
 
     fn render(&mut self) {
-        self.attach_to_taskbar();
-        let tb = window_rect(self.taskbar);
+        let labels: Vec<Label> = self.entries.iter().filter_map(|(k, e)| self.label(k, e)).collect();
+        let mut bars = std::mem::take(&mut self.bars);
+        for b in &mut bars {
+            self.render_bar(b, &labels);
+        }
+        self.bars = bars;
+    }
+
+    fn render_bar(&mut self, b: &mut Bar, labels: &[Label]) {
+        let tb = bar::window_rect(b.taskbar);
         let height = tb.bottom - tb.top;
-        let hidden = self.taskbar.is_invalid() || height < 8 || foreground_is_fullscreen();
-        if hidden {
-            if self.visible {
-                unsafe {
-                    let _ = ShowWindow(self.hwnd, SW_HIDE);
-                }
-                self.visible = false;
-            }
+        let shown = bar::visible_height(tb, bar::monitor_rect(b.taskbar));
+        if !unsafe { IsWindow(Some(b.taskbar)) }.as_bool() || shown < 8 || fullscreen_on_monitor_of(b.taskbar) {
+            b.hide();
             return;
         }
-        let tray = unsafe { FindWindowExW(Some(self.taskbar), None, w!("TrayNotifyWnd"), None) }.unwrap_or_default();
-        let right = if tray.is_invalid() { tb.right - 300 } else { window_rect(tray).left };
-        let scale = self.scale();
-
-        let labels: Vec<Label> = self.entries.iter().filter_map(|(k, e)| self.label(k, e)).collect();
+        let scale = b.scale();
         let images: Vec<Option<Rc<image::Image>>> = labels
             .iter()
             .map(|l| l.image.as_ref().and_then(|(b64, kind)| self.image(b64, kind, scale)))
@@ -360,23 +476,19 @@ impl App {
                     + 2.0 * PAD_PX_AT_96DPI * scale,
             })
             .collect();
-        let spans: Vec<Span> = self.widths.arrange(&needs);
+        let spans: Vec<Span> = b.widths.arrange(&needs);
         let width = spans.last().map_or(0.0, |s| s.x1).ceil() as i32;
-        self.origin = layout::origin(right, tb.top, width, (MARGIN_PX * scale) as i32);
-        self.slots = labels
+        b.origin = layout::origin(self.trays.tray_left(b.taskbar), tb.top, width, (MARGIN_PX * scale) as i32);
+        b.height = height;
+        b.slots = labels
             .iter()
             .zip(&spans)
             .map(|(l, s)| Slot { key: l.key.clone(), x0: s.x0 as i32, x1: s.x1 as i32 })
             .collect();
-        HITMAP.with(|h| {
-            *h.borrow_mut() = HitMap {
-                left: self.origin.0,
-                top: self.origin.1,
-                height,
-                slots: self.slots.iter().map(|s| (s.x0, s.x1)).collect(),
-            }
-        });
-
+        let pressed = self.open_menu.filter(|(h, _)| *h == b.hwnd).map(|(_, i)| i);
+        if pressed.is_some() {
+            HITMAP.with(|h| *h.borrow_mut() = b.hit_map());
+        }
         let cells: Vec<Cell> = labels
             .iter()
             .zip(&spans)
@@ -389,42 +501,41 @@ impl App {
                 image: img.as_deref(),
                 x0: s.x0,
                 x1: s.x1,
-                bg: if Some(i) == self.open_menu {
+                bg: if Some(i) == pressed {
                     Bg::Pressed
-                } else if Some(i) == self.hover {
+                } else if Some(i) == b.hover {
                     Bg::Hover
                 } else {
                     Bg::None
                 },
             })
             .collect();
-        let _ = self.renderer.draw_and_place(self.hwnd, self.origin, (width, height), &cells, self.dark, scale);
-        if !self.visible {
+        let _ = self.renderer.draw_and_place(b.hwnd, b.origin, (width, height), &cells, self.dark, scale);
+        if !b.visible {
             unsafe {
-                let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
+                let _ = ShowWindow(b.hwnd, SW_SHOWNOACTIVATE);
             }
-            self.visible = true;
+            b.visible = true;
         }
     }
 
-    fn slot_at(&self, x: i32) -> Option<usize> {
-        self.slots.iter().position(|s| s.x0 <= x && x < s.x1)
+    fn bar_mut(&mut self, hwnd: HWND) -> Option<&mut Bar> {
+        self.bars.iter_mut().find(|b| b.hwnd == hwnd)
     }
 
-    fn index_at_screen(&self, p: POINT) -> Option<usize> {
-        HITMAP.with(|h| h.borrow().hit(p.x, p.y))
-    }
-
-    fn set_hover(&mut self, idx: Option<usize>) {
-        if idx != self.hover {
-            self.hover = idx;
+    fn set_hover(&mut self, hwnd: HWND, idx: Option<usize>) {
+        let Some(b) = self.bar_mut(hwnd) else { return };
+        if idx != b.hover {
+            b.hover = idx;
             self.render();
         }
     }
 
     fn tick(&mut self) {
         self.drain();
-        self.follow_taskbar();
+        self.sync_bars();
+        self.render();
+        self.keep_bars_on_top();
         if Instant::now() >= self.next_scan {
             self.next_scan = Instant::now() + RESCAN;
             self.scan();
@@ -432,35 +543,35 @@ impl App {
         self.clear_stale_hover();
     }
 
-    fn follow_taskbar(&mut self) {
-        self.render();
-        if self.visible {
+    fn keep_bars_on_top(&self) {
+        for b in self.bars.iter().filter(|b| b.visible) {
             unsafe {
-                let _ = SetWindowPos(
-                    self.hwnd,
-                    Some(HWND_TOPMOST),
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                );
+                let _ = SetWindowPos(b.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             }
         }
     }
 
     fn clear_stale_hover(&mut self) {
-        if self.hover.is_some() && self.index_at_screen(cursor_pos()).is_none() {
-            self.set_hover(None);
+        let p = cursor_pos();
+        let mut changed = false;
+        for b in &mut self.bars {
+            if b.hover.is_some() && b.index_at_screen(p).is_none() {
+                b.hover = None;
+                changed = true;
+            }
+        }
+        if changed {
+            self.render();
         }
     }
 
-    fn build_menu(&mut self, idx: usize) -> Option<Menu> {
-        let scale = self.scale();
+    fn build_menu(&mut self, hwnd: HWND, idx: usize) -> Option<(Menu, String)> {
         let fg = self.fg();
+        let b = self.bars.iter().find(|b| b.hwnd == hwnd)?;
+        let scale = b.scale();
+        let key = b.slots.get(idx)?.key.clone();
+        let e = self.entries.get(&key)?;
         let images = &mut self.images;
-        let key = &self.slots.get(idx)?.key;
-        let e = self.entries.get(key)?;
         let mut m = Menu::new(menu_draw::Style { scale, dark: self.dark });
         let root = m.root();
         if let Some(r) = &e.result {
@@ -489,14 +600,13 @@ impl App {
         m.separator(root);
         m.add_with(root, "Start at Login", Some(Action::ToggleAutostart), false, autostart::enabled_for_this_exe());
         m.add(root, "Quit Ledgebar", Some(Action::Quit), false);
-        Some(m)
+        Some((m, key))
     }
 
-    fn run(&mut self, idx: usize, action: Action) {
-        let Some(key) = self.slots.get(idx).map(|s| s.key.clone()) else { return };
+    fn run(&mut self, key: &str, action: Action) {
         match action {
             Action::Refresh => {
-                if let Some(e) = self.entries.get(&key) {
+                if let Some(e) = self.entries.get(key) {
                     e.plugin.refresh();
                 }
             }
@@ -510,11 +620,11 @@ impl App {
                 if let Some(href) = get("href") {
                     open_url(&href);
                 }
-                if let Some(e) = self.entries.get(&key) {
+                if let Some(e) = self.entries.get(key) {
                     plugin::run_shell_action(&params, &e.plugin.path, self.dark);
                 }
                 if get("refresh").as_deref() == Some("true") {
-                    if let Some(e) = self.entries.get(&key) {
+                    if let Some(e) = self.entries.get(key) {
                         e.plugin.refresh();
                     }
                 }
@@ -541,14 +651,19 @@ fn local_hms(unix_secs: u64) -> String {
 fn show_menus_until_closed(hwnd: HWND, mut idx: usize) {
     loop {
         let prepared = with_app(|app| {
-            app.open_menu = Some(idx);
-            app.hover = None;
+            app.open_menu = Some((hwnd, idx));
+            if let Some(b) = app.bar_mut(hwnd) {
+                b.hover = None;
+            }
             app.render();
-            let x0 = app.slots.get(idx)?.x0;
-            Some((app.build_menu(idx)?, app.origin.0 + x0, app.origin.1))
+            let b = app.bars.iter().find(|b| b.hwnd == hwnd)?;
+            HITMAP.with(|h| *h.borrow_mut() = b.hit_map());
+            let (x, y) = (b.origin.0 + b.slots.get(idx)?.x0, b.origin.1);
+            let (menu, key) = app.build_menu(hwnd, idx)?;
+            Some((menu, key, x, y))
         })
         .flatten();
-        let Some((menu, x, y)) = prepared else { break };
+        let Some((menu, key, x, y)) = prepared else { break };
         // 借用を手放してから表示する。TrackPopupMenuEx は自前のメッセージループで wndproc を呼び続けるため
         match menu.track(hwnd, x, y, idx) {
             Outcome::SwitchTo(next) => idx = next,
@@ -556,7 +671,7 @@ fn show_menus_until_closed(hwnd: HWND, mut idx: usize) {
                 with_app(|app| {
                     app.open_menu = None;
                     app.render();
-                    app.run(idx, action);
+                    app.run(&key, action);
                 });
                 return;
             }
@@ -565,7 +680,10 @@ fn show_menus_until_closed(hwnd: HWND, mut idx: usize) {
     }
     with_app(|app| {
         app.open_menu = None;
-        app.hover = app.index_at_screen(cursor_pos());
+        let p = cursor_pos();
+        if let Some(b) = app.bar_mut(hwnd) {
+            b.hover = b.index_at_screen(p);
+        }
         app.render();
     });
 }
@@ -588,7 +706,8 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         }
         WM_MOUSEMOVE => {
             with_app(|app| {
-                if !app.tracking_leave {
+                let Some(b) = app.bar_mut(hwnd) else { return };
+                if !b.tracking_leave {
                     let mut tme = TRACKMOUSEEVENT {
                         cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
                         dwFlags: TME_LEAVE,
@@ -598,24 +717,26 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
                     unsafe {
                         let _ = TrackMouseEvent(&mut tme);
                     }
-                    app.tracking_leave = true;
+                    b.tracking_leave = true;
                 }
                 let x = (lparam.0 & 0xffff) as i16 as i32;
-                let idx = app.slot_at(x);
-                app.set_hover(idx);
+                let idx = b.slot_at(x);
+                app.set_hover(hwnd, idx);
             });
             LRESULT(0)
         }
         WM_MOUSELEAVE => {
             with_app(|app| {
-                app.tracking_leave = false;
-                app.set_hover(None);
+                if let Some(b) = app.bar_mut(hwnd) {
+                    b.tracking_leave = false;
+                }
+                app.set_hover(hwnd, None);
             });
             LRESULT(0)
         }
         WM_LBUTTONDOWN | WM_RBUTTONDOWN => {
             let x = (lparam.0 & 0xffff) as i16 as i32;
-            let idx = with_app(|app| app.slot_at(x)).flatten();
+            let idx = with_app(|app| app.bar_mut(hwnd).and_then(|b| b.slot_at(x))).flatten();
             if let Some(i) = idx {
                 show_menus_until_closed(hwnd, i);
             }
@@ -625,15 +746,23 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         WM_MEASUREITEM if menu_draw::on_measure(lparam) => LRESULT(1),
         WM_DRAWITEM if menu_draw::on_draw(lparam) => LRESULT(1),
         WM_DISPLAYCHANGE | WM_DPICHANGED | WM_SETTINGCHANGE => {
-            with_app(App::render);
+            with_app(|app| {
+                app.sync_bars();
+                app.render();
+            });
             unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
         }
         WM_DESTROY => {
-            unsafe { PostQuitMessage(0) };
+            if with_app(|app| app.hwnd == hwnd).unwrap_or(true) {
+                unsafe { PostQuitMessage(0) };
+            }
             LRESULT(0)
         }
         m if m == taskbar_created => {
-            with_app(App::render);
+            with_app(|app| {
+                app.sync_bars();
+                app.render();
+            });
             LRESULT(0)
         }
         _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
@@ -661,25 +790,24 @@ fn main() -> Result<()> {
         }
 
         let hinst = GetModuleHandleW(None)?;
-        let class = w!("LedgebarWindow");
         let wc = WNDCLASSW {
             lpfnWndProc: Some(wndproc),
             hInstance: hinst.into(),
-            lpszClassName: class,
+            lpszClassName: CLASS,
             hCursor: LoadCursorW(None, IDC_ARROW)?,
             ..Default::default()
         };
         RegisterClassW(&wc);
         let hwnd = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
-            class,
+            WINDOW_EX_STYLE(0),
+            CLASS,
             w!("Ledgebar"),
-            WS_POPUP,
+            WINDOW_STYLE(0),
             0,
             0,
-            1,
-            1,
-            None,
+            0,
+            0,
+            Some(HWND_MESSAGE),
             None,
             Some(hinst.into()),
             None,
@@ -698,21 +826,17 @@ fn main() -> Result<()> {
             rx,
             renderer: Renderer::new()?,
             images: image::Cache::default(),
-            widths: layout::StickyWidths::default(),
-            hover: None,
+            bars: vec![],
+            trays: bar::TrayFinder::start(),
+            taskbar_moves: None,
             open_menu: None,
-            tracking_leave: false,
             cycle: 0,
             next_cycle: Instant::now() + CYCLE,
             next_scan: Instant::now() + RESCAN,
-            taskbar: HWND::default(),
-            visible: false,
-            origin: (0, 0),
-            slots: vec![],
         };
         APP.with(|a| *a.borrow_mut() = Some(app));
         with_app(|app| {
-            app.attach_to_taskbar();
+            app.sync_bars();
             app.scan();
         });
         SetTimer(Some(hwnd), TIMER_TICK, TICK_MS, None);

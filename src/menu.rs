@@ -155,6 +155,7 @@ impl Menu {
             let _ = SetMenuInfo(self.root, &info);
             let hook = SetWindowsHookExW(WH_MSGFILTER, Some(msg_filter), None, GetCurrentThreadId()).ok();
             // 前面化しておかないと、メニュー外をクリックしても閉じない (TrackPopupMenu の既知の挙動)
+            let before = GetForegroundWindow();
             let _ = SetForegroundWindow(owner);
             let flags = TPM_RETURNCMD | TPM_BOTTOMALIGN | TPM_LEFTALIGN | TPM_NONOTIFY;
             let cmd = TrackPopupMenuEx(self.root, flags.0, x, y, owner, None).0 as usize;
@@ -163,6 +164,10 @@ impl Menu {
                 let _ = UnhookWindowsHookEx(h);
             }
             let _ = PostMessageW(Some(owner), WM_NULL, WPARAM(0), LPARAM(0));
+            // タスクバーが所有するウィンドウが前面に残ると、自動で隠れるタスクバーが隠れなくなる
+            if GetForegroundWindow() == owner && !before.is_invalid() && before != owner {
+                let _ = SetForegroundWindow(before);
+            }
             let switch_to = TRACKING.with(|t| t.borrow_mut().take()).and_then(|t| t.switch_to);
             match (switch_to, self.actions.get_mut(cmd).and_then(Option::take)) {
                 (Some(i), _) => Outcome::SwitchTo(i),

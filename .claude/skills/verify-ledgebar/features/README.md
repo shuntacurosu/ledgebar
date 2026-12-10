@@ -32,5 +32,6 @@ Each file has an H1, one paragraph, then `Sub-features`, `How to get to it (user
 - [Menu actions](./menu-actions.md): `bash=` actions, disabled items, submenus, Refresh.
 - [Start at Login](./start-at-login.md): the menu toggle and its registry value.
 - [Plugin folder](./plugin-folder.md): adding and removing plugins while running.
+- [Displays](./displays.md): a bar on every taskbar, auto-hide.
 - [Images](./images.md): `image=` and `templateImage=` on the bar and in menus.
 - [Plugin variables](./plugin-vars.md): `<xbar.var>` defaults, `.vars.json` overrides, variables in actions.

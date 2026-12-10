@@ -136,10 +136,11 @@ You only need an interpreter for the plugins that use it. Ledgebar itself needs 
 | `---` menu, `--` submenus, separators | `font=` / `size=` in menus |
 | `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | `<xbar.var>` settings UI |
 | `color` (taskbar and menu text), `length`, `trim`, `disabled` | Plugin browser / installer |
-| `XBARDarkMode` / `BitBarDarkMode` env vars | Multiple monitors, auto-hide taskbar |
+| `XBARDarkMode` / `BitBarDarkMode` env vars | Taskbars on the side or top (Windows 10) |
 | `<xbar.var>` defaults and `.vars.json` values | |
 | `image=` / `templateImage=` (PNG, JPEG, GIF) on the taskbar and in menus | |
 | `:emoji:` shortcodes (xbar's table), `emojize=false` | |
+| Every monitor's taskbar, auto-hide taskbars | |
 | `font=` / `size=` on the taskbar (Mac-only fonts such as Menlo fall back to Consolas) | |
 
 Something you rely on is missing? Please [open an issue](../../issues). Plugin compatibility is the top priority.
@@ -152,13 +153,14 @@ Windows has three obstacles here. These are the workarounds, in short:
 2. **Transparency without losing the mouse.** Fully transparent pixels let clicks fall through to the taskbar, so hover and click would only work on the letters themselves. Ledgebar draws with Direct2D into a per-pixel-alpha layered window and paints the background at alpha 1/255. It still looks transparent, but every pixel receives the mouse.
 3. **Menus that behave like a menu bar.** A Win32 popup menu blocks until it closes and swallows the first click outside it. A thread-local message hook watches the mouse while a menu is open. When the mouse slides to another item, Ledgebar switches menus. Plugins keep updating on the taskbar while a menu is open.
 
-Ledgebar also hides itself when a full-screen app is in front, so it won't cover your games or videos.
+Ledgebar puts a bar on every taskbar if you have several monitors, and follows an auto-hiding taskbar. It also hides itself on a monitor where a full-screen app is in front, so it won't cover your games or videos.
 
 ## Roadmap
 
 - [x] Single `.exe`, no runtime required
 - [x] Color emoji
-- [ ] Auto-hide and left-aligned taskbars, multiple monitors
+- [x] Multiple monitors and auto-hide taskbars
+- [ ] Taskbars on the side or top (Windows 10)
 - [x] `image=` support
 - [ ] Code signing
 - [ ] `<xbar.var>` settings UI
