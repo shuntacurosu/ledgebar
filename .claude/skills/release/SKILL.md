@@ -11,7 +11,7 @@ description: Ledgebar の新しいバージョンを出す手順（版数更新�
 1. `python scripts/bump-version.py X.Y.Z`。版数の置き場所は Cargo.toml だけ。
 2. CLAUDE.md の「コマンド」をローカルで通す（CI と同じ）。
 3. コミットして push し、`git tag vX.Y.Z; git push origin vX.Y.Z`。タグと Cargo.toml の版数が違うとワークフローが止まる。
-4. `gh run watch` で見届ける。ドラフトの Release に `ledgebar-setup.exe`、`ledgebar.exe`、`SHA256SUMS.txt` が付く。
+4. `gh run watch` で見届ける。ドラフトの Release に `publish-release.py` の `ASSETS`（exe 2 つ、`SHA256SUMS.txt`、`THIRD-PARTY-NOTICES.md`）が付く。
 5. ノートを書いて `python scripts/publish-release.py --notes <notes.md>`。公開・照合・winget マニフェストの生成と検証まで行う。
 6. `packaging/` をコミットして push する。
 7. winget-pkgs への PR の材料（`packaging/winget/manifests/...` の 3 ファイルと PR 本文）をメンテナーに渡す。
