@@ -11,6 +11,7 @@ Windows のトレイアイコンは文字を出せないので、タスクバー
 ```powershell
 cargo build --release          # target\release\ledgebar.exe（約 400 KB）
 cargo test                     # パーサー、更新間隔、自動起動のレジストリ
+python scripts/check-repo.py   # 公開してはいけないファイル（キャッシュ、plugins/、他人のプラグイン）が追跡されていないか
 $env:LEDGEBAR_PLUGINS = "$PWD\plugins"; .\target\release\ledgebar.exe   # 開発用の個人フォルダ plugins\（コミットされない）を使う
 python scripts/record-demo.py  # docs/demo.gif を撮り直す（Ledgebar 起動中、約 15 秒マウスを動かす）
 python scripts/package-manifests.py <version>   # リリース後に winget のマニフェストを生成
