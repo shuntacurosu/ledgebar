@@ -68,7 +68,7 @@ class PublishRelease(unittest.TestCase):
 
     def test_draft_must_carry_all_files(self):
         draft = {"tag_name": "v9.9.9", "draft": True, "assets": [{"name": "ledgebar.exe"}]}
-        self.assertEqual(len(self.pr.check_draft(draft)), 2)
+        self.assertEqual(len(self.pr.check_draft(draft)), len(self.pr.ASSETS) - 1)
 
 
 if __name__ == "__main__":
