@@ -11,10 +11,6 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
-    env:
-      # match の腕に未 import の定数を書くと「何にでも一致する変数」になり、警告でしか気づけない
-      # (実際に WM_MOUSELEAVE で踏んだ)。CI では警告をすべてエラーにする
-      RUSTFLAGS: -D warnings
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2

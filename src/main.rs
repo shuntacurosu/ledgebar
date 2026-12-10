@@ -6,6 +6,9 @@
 //! Explorer には何も注入しない。
 
 #![windows_subsystem = "windows"]
+// match の腕に未 import の定数名を書くと、何にでも一致する変数束縛になって以降の腕が全部死ぬ。
+// RUSTFLAGS の設定に関係なく、この 2 つは常にエラーにする
+#![deny(unreachable_patterns, non_snake_case)]
 
 mod autostart;
 mod menu;

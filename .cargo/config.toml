@@ -1,0 +1,3 @@
+# ローカルと CI で同じ条件にする。警告は全部エラー
+[build]
+rustflags = ["-D", "warnings"]
