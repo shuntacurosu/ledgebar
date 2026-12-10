@@ -1,0 +1,8 @@
+# plugins/ is your personal plugin folder. Only the examples written for Ledgebar are tracked.
+# Plugins from xbar-plugins belong to their authors, so they are never committed here.
+plugins/*
+!plugins/claude-today.2m.py
+!plugins/sys.10s.ps1
+
+__pycache__/
+*.stackdump

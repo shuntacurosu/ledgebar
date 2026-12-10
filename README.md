@@ -1,0 +1,157 @@
+<h1 align="center">Ledgebar</h1>
+
+<p align="center">
+  <b>Put any script's output on your Windows taskbar, as text you can read at a glance.</b><br>
+  Runs <a href="https://github.com/matryer/xbar">xbar</a> plugins on Windows 10 and 11.
+</p>
+
+<p align="center">
+  <img src="docs/demo.gif" alt="Ledgebar on the Windows 11 taskbar: hovering items, opening the CPU menu, and sliding to the clock to switch menus" width="570">
+</p>
+
+<p align="center">
+  <img alt="Windows 10 | 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
+  <img alt="xbar-compatible" src="https://img.shields.io/badge/plugins-xbar--compatible-6e40c9">
+  <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green">
+  <img alt="Status: early preview" src="https://img.shields.io/badge/status-early%20preview-orange">
+</p>
+
+---
+
+On a Mac, [xbar](https://github.com/matryer/xbar) (formerly BitBar) turns any script into a live item in the menu bar: unread PRs, CI status, prices, the weather. Write `echo`, get a dashboard.
+
+Windows users have asked for it [since 2021](https://github.com/matryer/xbar/issues/691), but a port isn't simple: **a Windows tray icon can't show text**, only an icon. Ledgebar works around that. It adds a small, transparent **ledge** on top of your taskbar, and your plugins sit on it as text.
+
+```
+ [apps…]                ✳ 41.8M   𝚵 1469   ten past eleven   CPU 8%  RAM 30%   ^  あ  🔊  23:10
+                        └──────────────── Ledgebar ────────────────┘
+```
+
+- **Text, not icons.** You see the numbers without clicking anything.
+- **Your xbar plugins, unchanged.** Bash, Python, Node, Ruby, and now PowerShell.
+- **Menus that feel native.** These are real Win32 menus with Windows 11 dark mode. As on a Mac menu bar, you can slide the mouse from one item to the next to switch menus.
+- **Nothing gets hacked into Explorer.** There is no DLL injection and no taskbar patching. Ledgebar is a separate window that stays above the taskbar.
+
+## 🙏 Standing on the shoulders of xbar
+
+Ledgebar exists because of xbar, and it is meant as a tribute to it, not a replacement.
+
+- **[Mat Ryer](https://github.com/matryer)** created BitBar and xbar, and with them the plugin format that Ledgebar speaks: a script, a refresh interval in the filename, and `---` to start the menu. That format is simple and powerful, and it is the whole reason this project is possible.
+- **[Lea Anthony](https://github.com/leaanthony)** (creator of [Wails](https://wails.io)) built xbar with Mat. Lea also mapped out, in [#691](https://github.com/matryer/xbar/issues/691), exactly why Windows is hard. That discussion shaped Ledgebar's design.
+- **Hundreds of plugin authors** in [xbar-plugins](https://github.com/matryer/xbar-plugins) wrote the scripts that make all of this useful.
+- **[p3ddd](https://github.com/p3ddd)**'s taskbar prototype in #691, and **[TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor)**, showed that text on the Windows taskbar is possible.
+- **[Argos](https://github.com/p-e-w/argos)**, **[kargos](https://github.com/lipido/kargos)** and **[SwiftBar](https://github.com/swiftbar/SwiftBar)** keep the same format alive on other desktops.
+
+Ledgebar is an **independent, unofficial project**. It is not affiliated with or endorsed by xbar or its authors. **If you're on a Mac, use xbar, and please give it a ⭐.**
+
+## Quick start
+
+Requirements:
+
+- Windows 10 or 11
+- [Python](https://www.python.org/downloads/) 3.10 or newer (standard library only, nothing to `pip install`)
+- [Git for Windows](https://gitforwindows.org/), only if you want to run `.sh` plugins
+
+```powershell
+git clone https://github.com/shuntacurosu/ledgebar
+cd ledgebar
+pythonw ledgebar.py
+```
+
+Two example plugins appear next to the clock: today's Claude Code token usage and CPU/RAM. Click any item for its menu. To stop Ledgebar, click any item and choose **Quit**.
+
+To start Ledgebar with Windows, press <kbd>Win</kbd>+<kbd>R</kbd>, type `shell:startup`, and put a shortcut to `pythonw ledgebar.py` in that folder.
+
+## Using xbar plugins
+
+1. Find a plugin on **[xbarapp.com](https://xbarapp.com/docs/plugins/)** or in **[xbar-plugins](https://github.com/matryer/xbar-plugins)**.
+2. Drop the file into `plugins\`. Keep its name: `ethusd.1m.sh` means "run every minute".
+3. That's it. Ledgebar checks the folder every few seconds.
+
+Many plugins only call an API and print the result, so they run as they are. Plugins that rely on macOS-only tools such as `osascript`, `pmset` or `defaults` won't work. In our rough count, about two thirds of xbar-plugins don't use any of them.
+
+> Ledgebar doesn't bundle plugins from xbar-plugins. Each one belongs to its author, so please get them from the source.
+
+## Writing a plugin
+
+A plugin is any executable script. Everything before `---` is shown on the taskbar; if there are several lines, Ledgebar cycles through them. Everything after `---` becomes the menu.
+
+```bash
+#!/bin/bash
+# plugins/hello.10s.sh
+echo "👋 $(date +%H:%M:%S)"
+echo "---"
+echo "Open xbar on GitHub | href=https://github.com/matryer/xbar"
+echo "Submenu"
+echo "--Nested item | color=#ff8a80"
+```
+
+Windows-native plugins work too, as `.ps1`:
+
+```powershell
+# plugins/battery.1m.ps1
+$b = Get-CimInstance Win32_Battery
+if ($b) { "🔋 $($b.EstimatedChargeRemaining)%" } else { '🔌 AC' }
+'---'
+'Power settings | href=ms-settings:powersleep'
+```
+
+| Extension | Runs with |
+|---|---|
+| `.sh` `.bash` `.zsh` | Git for Windows `bash` |
+| `.py` | the same Python that runs Ledgebar |
+| `.ps1` | PowerShell 7 (`pwsh`) |
+| `.js` | `node` |
+| `.rb` | `ruby` |
+
+## Compatibility
+
+| Supported | Not yet |
+|---|---|
+| Refresh interval in the filename (`ms` `s` `m` `h` `d`) | `image=` / `templateImage=` |
+| Multi-line titles, cycled | `:emoji:` shortcodes, ANSI colors |
+| `---` menu, `--` submenus, separators | `font=` / `size=`, `alternate=` |
+| `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | `<xbar.var>` settings UI |
+| `color` (taskbar text), `length`, `trim`, `disabled` | `color` on menu items, plugin browser / installer |
+| `XBARDarkMode` / `BitBarDarkMode` env vars | Multiple monitors, auto-hide taskbar |
+
+Something you rely on is missing? Please [open an issue](../../issues). Plugin compatibility is the top priority.
+
+## How it works
+
+Windows has three obstacles here. These are the workarounds, in short:
+
+1. **No text in the tray, so there's a window above the taskbar instead.** Ledgebar sets the taskbar as the *owner* of its window. Windows always keeps an owned window above its owner, so Ledgebar stays visible even when you click the taskbar. Explorer isn't modified at all.
+2. **Transparency without losing the mouse.** A color-keyed transparent window lets clicks fall through its transparent pixels. Hover and click would only work on the letters themselves. Ledgebar therefore draws on one window and places a second one on top that is 1% opaque, which is invisible but receives every mouse event.
+3. **Menus that behave like a menu bar.** A Win32 popup menu blocks until it closes and swallows the first click outside it. A thread-local message hook watches the mouse while a menu is open. When the mouse slides to another item, Ledgebar switches menus, and it keeps refreshing the taskbar in the meantime.
+
+Ledgebar also hides itself when a full-screen app is in front, so it won't cover your games or videos.
+
+## Roadmap
+
+- [ ] Single `.exe`, no Python required
+- [ ] Auto-hide and left-aligned taskbars, multiple monitors
+- [ ] Color emoji and `image=` support
+- [ ] `<xbar.var>` settings UI
+- [ ] Browse and install plugins from xbar-plugins
+
+## FAQ
+
+**Why not just use tray icons?**
+A tray icon can't show text, and Windows 11 hides most of them behind the `^` overflow. The point of xbar is seeing information *without clicking*.
+
+**Why not embed into the taskbar like TrafficMonitor does?**
+Embedding means hooking into Explorer's window tree, which tends to break on Windows updates. A separate owned window is less clever, but much harder to break.
+
+**Is this an official xbar port?**
+No. See [Standing on the shoulders of xbar](#-standing-on-the-shoulders-of-xbar).
+
+## Contributing
+
+Ledgebar is an early preview. Bug reports, plugin compatibility reports ("plugin X doesn't work"), and PRs are very welcome.
+
+If Ledgebar is useful to you, a ⭐ helps other Windows users find it. And please star [xbar](https://github.com/matryer/xbar) too. None of this would exist without it.
+
+## License
+
+[MIT](LICENSE). Plugins from xbar-plugins are not included and remain under their authors' terms.
