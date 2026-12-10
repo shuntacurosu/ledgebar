@@ -53,7 +53,7 @@ uv run --with pillow scripts/make-icon.py                 # assets/ledgebar.ico 
 | prerelease で出さない、ノートに Code signing policy と xbar へのクレジットを入れる | `scripts/publish-release.py` とそのテスト |
 | 配布物の版情報と、ダウンロードしたファイルのハッシュを確かめる | release.yml、`publish-release.py` |
 | アンインストールで何も残さない、既定で自動起動を仕込まない | `scripts/test-installer.ps1`（CI） |
-| デモ GIF に個人情報（デスクトップ、トレイ、claude-today のメニュー）を映さない | `scripts/record-demo.py`（手で撮らない） |
+| デモ GIF に個人情報（デスクトップ、トレイ、claude-today のメニュー）を映さない | `scripts/record-demo.py` だけが GIF と `docs/demo.gif.sha256` を作り、`check-repo.py` が照合する（手で撮った GIF は CI で落ちる） |
 
 強制できない判断（文章のみ）:
 

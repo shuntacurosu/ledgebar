@@ -30,7 +30,7 @@ WizardStyle=modern
 LicenseFile=..\LICENSE
 
 [Tasks]
-Name: startup; Description: "Start Ledgebar when I sign in"; Flags: unchecked
+Name: optin_start_at_login; Description: "Start Ledgebar when I sign in"; Flags: unchecked
 
 [Files]
 Source: "..\target\release\ledgebar.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -39,7 +39,7 @@ Source: "..\target\release\ledgebar.exe"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{userprograms}\Ledgebar"; Filename: "{app}\ledgebar.exe"; Comment: "Put any script's output on your Windows taskbar"
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Ledgebar"; ValueData: """{app}\ledgebar.exe"""; Tasks: startup; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Ledgebar"; ValueData: """{app}\ledgebar.exe"""; Tasks: optin_start_at_login; Flags: uninsdeletevalue
 
 [Run]
 ; winget の silent インストールでも起動する。入れた直後にタスクバーに出ていないと、入ったかどうかわからない
@@ -66,11 +66,16 @@ begin
   Result := True;
 end;
 
+procedure DeleteStartAtLoginValue();
+begin
+  RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ledgebar');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
   begin
-    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ledgebar');
+    DeleteStartAtLoginValue();
     RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Ledgebar');
   end;
 end;

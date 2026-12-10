@@ -5,11 +5,14 @@ Usage:
     python scripts/check-repo.py <rev>    # check a past commit, e.g. to prove a rule
 """
 
+import hashlib
 import re
 import subprocess
 import sys
 
 OURS = "shuntacurosu"
+DEMO = "docs/demo.gif"
+DEMO_HASH = "docs/demo.gif.sha256"
 
 RULES = [
     (re.compile(r"(^|/)__pycache__/|\.pyc$"),
@@ -34,27 +37,48 @@ def tracked(rev: str | None) -> list[str]:
     return git("ls-files", "--cached").splitlines()
 
 
-def read(path: str, rev: str | None) -> str:
+def read_bytes(path: str, rev: str | None) -> bytes:
     if rev:
-        return git("show", f"{rev}:{path}")
-    with open(path, encoding="utf-8", errors="replace") as f:
+        return subprocess.run(["git", "show", f"{rev}:{path}"], capture_output=True, check=True).stdout
+    with open(path, "rb") as f:
         return f.read()
 
 
-def main() -> int:
-    rev = sys.argv[1] if len(sys.argv) > 1 else None
+def read(path: str, rev: str | None) -> str:
+    return read_bytes(path, rev).decode("utf-8", errors="replace")
+
+
+def forbidden_paths(files: list[str]) -> list[str]:
+    return [message.format(path=path) for path in files for pattern, message in RULES if pattern.search(path)]
+
+
+def foreign_examples(files: list[str], rev: str | None) -> list[str]:
     errors = []
-    files = tracked(rev)
-    for path in files:
-        for pattern, message in RULES:
-            if pattern.search(path):
-                errors.append(message.format(path=path))
     for path in files:
         if path.startswith("examples/plugins/"):
             for author in re.findall(r"<xbar\.author\.github>([^<]+)<", read(path, rev)):
                 if author.strip() != OURS:
                     errors.append(f"{path} is by {author.strip()} (xbar-plugins). Don't bundle other authors' plugins; "
                                   "link to them from the README instead.")
+    return errors
+
+
+def demo_not_from_script(files: list[str], rev: str | None) -> list[str]:
+    if DEMO not in files:
+        return []
+    fix = f"Regenerate it with `python scripts/record-demo.py`, which also writes {DEMO_HASH}."
+    if DEMO_HASH not in files:
+        return [f"{DEMO} has no {DEMO_HASH}, so it wasn't made by scripts/record-demo.py. {fix}"]
+    actual = hashlib.sha256(read_bytes(DEMO, rev)).hexdigest()
+    if read(DEMO_HASH, rev).strip() != actual:
+        return [f"{DEMO} doesn't match {DEMO_HASH}: it was edited or captured by hand. {fix}"]
+    return []
+
+
+def main() -> int:
+    rev = sys.argv[1] if len(sys.argv) > 1 else None
+    files = tracked(rev)
+    errors = forbidden_paths(files) + foreign_examples(files, rev) + demo_not_from_script(files, rev)
     for e in errors:
         print(f"error: {e}")
     print(f"check-repo: {len(files)} files, {len(errors)} errors" + (f" at {rev}" if rev else ""))

@@ -26,7 +26,7 @@ class BumpVersion(unittest.TestCase):
 
     def test_changes_only_the_package_version(self):
         after = self.bump.set_package_version(CARGO_0_1_1, "0.1.2")
-        self.bump.verify(CARGO_0_1_1, after, "0.1.2")
+        self.bump.assert_only_version_changed(CARGO_0_1_1, after, "0.1.2")
         self.assertIn('version = "0.101"', after)
 
     def test_rejects_the_regex_replace_that_broke_the_build(self):
@@ -34,7 +34,7 @@ class BumpVersion(unittest.TestCase):
         broken = re.sub(r'(?m)^version = "0.1.1"', 'version = "0.1.2"', CARGO_0_1_1)
         self.assertNotIn('"0.101"', broken)
         with self.assertRaisesRegex(ValueError, "dependencies"):
-            self.bump.verify(CARGO_0_1_1, broken, "0.1.2")
+            self.bump.assert_only_version_changed(CARGO_0_1_1, broken, "0.1.2")
 
 
 class PackageManifests(unittest.TestCase):

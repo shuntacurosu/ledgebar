@@ -1,12 +1,4 @@
-"""Set the version in Cargo.toml (the single source of the version) and refresh Cargo.lock.
-
-Usage:
-    python scripts/bump-version.py 0.1.3
-
-Edits only the `version` line inside `[package]`, then parses the file again and refuses to
-write if anything else changed. A regex replace of "0.1.1" once also rewrote the windows
-crate's "0.101" and broke the build.
-"""
+"""Set the version in Cargo.toml, the single source of the version, and refresh Cargo.lock."""
 
 import re
 import subprocess
@@ -17,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CARGO = ROOT / "Cargo.toml"
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+USAGE = "usage: python scripts/bump-version.py X.Y.Z"
 
 
 def set_package_version(text: str, version: str) -> str:
@@ -34,7 +27,7 @@ def set_package_version(text: str, version: str) -> str:
     return "".join(out)
 
 
-def verify(before: str, after: str, version: str) -> None:
+def assert_only_version_changed(before: str, after: str, version: str) -> None:
     old, new = tomllib.loads(before), tomllib.loads(after)
     if new["package"]["version"] != version:
         raise ValueError(f"[package].version is {new['package']['version']}, expected {version}")
@@ -45,15 +38,19 @@ def verify(before: str, after: str, version: str) -> None:
         raise ValueError(f"the edit also changed: {', '.join(sorted(changed))}")
 
 
+def refresh_lockfile() -> None:
+    subprocess.run(["cargo", "update", "--workspace", "--offline"], cwd=ROOT, check=True)
+
+
 def main() -> int:
     if len(sys.argv) != 2 or not SEMVER.match(sys.argv[1].removeprefix("v")):
-        sys.exit(__doc__)
+        sys.exit(USAGE)
     version = sys.argv[1].removeprefix("v")
     before = CARGO.read_text(encoding="utf-8")
     after = set_package_version(before, version)
-    verify(before, after, version)
+    assert_only_version_changed(before, after, version)
     CARGO.write_text(after, encoding="utf-8")
-    subprocess.run(["cargo", "update", "--workspace", "--offline"], cwd=ROOT, check=True)
+    refresh_lockfile()
     print(f"Cargo.toml and Cargo.lock now at {version}")
     return 0
 

@@ -100,7 +100,7 @@ def main() -> None:
         fail(check_downloads(Path(tmp)))
     print(f"published {tag}; downloads match SHA256SUMS.txt")
 
-    sha = pm.sha256_of(pm.asset_url(version))
+    sha = pm.sha256_of(pm.installer_url(version))
     pm.winget(version, sha, pm.release_date(version))
     manifest_dir = HERE.parent / "packaging" / "winget" / "manifests" / "s" / "shuntacurosu" / "Ledgebar" / version
     subprocess.run(["winget", "validate", "--manifest", str(manifest_dir)], check=True)

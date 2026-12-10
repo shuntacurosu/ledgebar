@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DESCRIPTION = "Put any script's output on your Windows taskbar. Runs xbar plugins on Windows 10/11."
 WINGET_ID = "shuntacurosu.Ledgebar"
 MANIFEST_VERSION = "1.28.0"
+USAGE = "usage: python scripts/package-manifests.py [X.Y.Z]   (default: version from Cargo.toml)"
 
 
 def product_code() -> str:
@@ -40,7 +41,7 @@ def cargo_version() -> str:
     return tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
 
 
-def asset_url(version: str) -> str:
+def installer_url(version: str) -> str:
     return f"https://github.com/{REPO}/releases/download/v{version}/ledgebar-setup.exe"
 
 
@@ -86,7 +87,7 @@ ProductCode: '{product_code()}'
 ReleaseDate: {released}
 Installers:
 - Architecture: x64
-  InstallerUrl: {asset_url(version)}
+  InstallerUrl: {installer_url(version)}
   InstallerSha256: {sha.upper()}
 ManifestType: installer
 ManifestVersion: {MANIFEST_VERSION}
@@ -127,9 +128,9 @@ ManifestVersion: {MANIFEST_VERSION}
 
 def main() -> None:
     if len(sys.argv) > 2:
-        sys.exit(__doc__)
+        sys.exit(USAGE)
     version = sys.argv[1].removeprefix("v") if len(sys.argv) == 2 else cargo_version()
-    url = asset_url(version)
+    url = installer_url(version)
     print(f"hashing {url}")
     sha = sha256_of(url)
     print(f"sha256 {sha}")
