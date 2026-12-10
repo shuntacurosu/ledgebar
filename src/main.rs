@@ -433,7 +433,7 @@ impl App {
             color,
             image,
             family: h.param("font").map(String::from),
-            size_pt: h.param("size").and_then(|s| s.parse().ok()).filter(|s: &f32| *s > 0.0),
+            size_pt: h.size_pt(),
         })
     }
 

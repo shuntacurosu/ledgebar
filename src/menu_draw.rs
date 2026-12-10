@@ -5,7 +5,9 @@
 //! win32k draws it, and neither a subclass nor DWMWA_BORDER_COLOR reaches it.
 
 use crate::image::Image;
+use crate::render;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
@@ -22,6 +24,8 @@ const ROW_PX_AT_96DPI: f32 = 22.0;
 const TEXT_LEFT_PX_AT_96DPI: f32 = 36.0;
 const ICON_LEFT_PX_AT_96DPI: f32 = 6.0;
 const HOVER_INSET_X_PX_AT_96DPI: f32 = 3.0;
+/// The native row is 22 px for a 16 px line, so taller text keeps 3 px above and below.
+const ROW_PAD_Y_PX_AT_96DPI: f32 = 6.0;
 const SEPARATOR_PX_AT_96DPI: f32 = 9.0;
 const SEPARATOR_INSET_PX_AT_96DPI: f32 = 6.0;
 const RIGHT_PAD_PX_AT_96DPI: f32 = 32.0;
@@ -75,6 +79,8 @@ pub struct Row {
     pub text: String,
     pub color: Option<(u8, u8, u8)>,
     pub image: Option<Image>,
+    pub family: Option<String>,
+    pub size_pt: Option<f32>,
     pub submenu: bool,
 }
 
@@ -83,7 +89,9 @@ struct Painter {
     rows: Vec<Row>,
     dw: IDWriteFactory,
     rt: ID2D1DCRenderTarget,
-    format: IDWriteTextFormat,
+    menu_family: String,
+    menu_px: f32,
+    formats: RefCell<HashMap<(String, u32), IDWriteTextFormat>>,
 }
 
 thread_local! {
@@ -123,9 +131,27 @@ impl Painter {
                 ..Default::default()
             };
             let rt = d2d.CreateDCRenderTarget(&props)?;
-            let (family, px) = menu_font(style.scale);
-            let format = dw.CreateTextFormat(
-                &family,
+            let (menu_family, menu_px) = menu_font(style.scale);
+            let menu_family = menu_family.to_string_lossy();
+            Ok(Self { style, rows, dw, rt, menu_family, menu_px, formats: RefCell::default() })
+        }
+    }
+
+    /// `font=` and `size=` follow the bar's rules (render::family_for, render::size_ratio) on top of
+    /// the system menu font.
+    fn format(&self, row: &Row) -> Result<IDWriteTextFormat> {
+        let family = match row.family.as_deref() {
+            None => self.menu_family.clone(),
+            requested => render::family_for(requested, |f| render::system_has_family(&self.dw, f)).to_string(),
+        };
+        let px = (self.menu_px * render::size_ratio(row.size_pt)).round();
+        let key = (family, px.to_bits());
+        if let Some(f) = self.formats.borrow().get(&key) {
+            return Ok(f.clone());
+        }
+        let f = unsafe {
+            let f = self.dw.CreateTextFormat(
+                &HSTRING::from(key.0.as_str()),
                 None,
                 DWRITE_FONT_WEIGHT_NORMAL,
                 DWRITE_FONT_STYLE_NORMAL,
@@ -133,25 +159,27 @@ impl Painter {
                 px,
                 w!(""),
             )?;
-            format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
-            format.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
-            Ok(Self { style, rows, dw, rt, format })
-        }
+            f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+            f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
+            f
+        };
+        self.formats.borrow_mut().insert(key, f.clone());
+        Ok(f)
     }
 
-    fn layout(&self, text: &str, w: f32, h: f32) -> Result<IDWriteTextLayout> {
-        let wide: Vec<u16> = text.encode_utf16().collect();
-        unsafe { self.dw.CreateTextLayout(&wide, &self.format, w, h) }
+    fn layout(&self, row: &Row, w: f32, h: f32) -> Result<IDWriteTextLayout> {
+        let wide: Vec<u16> = row.text.encode_utf16().collect();
+        unsafe { self.dw.CreateTextLayout(&wide, &self.format(row)?, w, h) }
     }
 
-    fn text_width(&self, text: &str) -> f32 {
-        self.layout(text, 10_000.0, 100.0)
+    fn text_size(&self, row: &Row) -> (f32, f32) {
+        self.layout(row, 10_000.0, 1_000.0)
             .and_then(|l| unsafe {
                 let mut m = DWRITE_TEXT_METRICS::default();
                 l.GetMetrics(&mut m)?;
-                Ok(m.widthIncludingTrailingWhitespace)
+                Ok((m.widthIncludingTrailingWhitespace, m.height))
             })
-            .unwrap_or(0.0)
+            .unwrap_or((0.0, 0.0))
     }
 
     fn px(&self, at_96dpi: f32) -> f32 {
@@ -162,9 +190,10 @@ impl Painter {
         if row.separator {
             return (1, self.px(SEPARATOR_PX_AT_96DPI) as u32);
         }
-        let image_h = row.image.as_ref().map_or(0.0, |i| i.h as f32 + self.px(6.0));
-        let h = self.px(ROW_PX_AT_96DPI).max(image_h);
-        let w = self.px(TEXT_LEFT_PX_AT_96DPI) + self.text_width(&row.text).ceil() + self.px(RIGHT_PAD_PX_AT_96DPI);
+        let (text_w, text_h) = self.text_size(row);
+        let image_h = row.image.as_ref().map_or(0.0, |i| i.h as f32);
+        let h = self.px(ROW_PX_AT_96DPI).max(text_h.max(image_h).ceil() + self.px(ROW_PAD_Y_PX_AT_96DPI));
+        let w = self.px(TEXT_LEFT_PX_AT_96DPI) + text_w.ceil() + self.px(RIGHT_PAD_PX_AT_96DPI);
         (w as u32, h as u32)
     }
 
@@ -230,7 +259,7 @@ impl Painter {
                 self.rt.DrawLine(Vector2 { x: x + 4.0 * s, y }, Vector2 { x, y: y + 4.0 * s }, &brush, s, None);
             }
             let text_left = self.px(TEXT_LEFT_PX_AT_96DPI);
-            let layout = self.layout(&row.text, (w - text_left).max(1.0), h)?;
+            let layout = self.layout(row, (w - text_left).max(1.0), h)?;
             self.rt.DrawTextLayout(Vector2 { x: text_left, y: 0.0 }, &layout, &brush, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
             self.rt.EndDraw(None, None)?;
             if row.submenu {

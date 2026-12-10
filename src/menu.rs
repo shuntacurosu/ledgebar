@@ -128,6 +128,8 @@ impl Menu {
                 text: it.text.clone(),
                 color: it.param("color").and_then(parse_color),
                 image: image::of(&it.params).and_then(|(b64, kind)| images(b64, &kind)),
+                family: it.param("font").map(String::from),
+                size_pt: it.size_pt(),
                 submenu: !it.children.is_empty(),
                 ..Default::default()
             };

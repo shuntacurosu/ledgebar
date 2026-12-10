@@ -31,9 +31,22 @@ pub struct Font<'a> {
     pub size_pt: Option<f32>,
 }
 
+pub fn size_ratio(size_pt: Option<f32>) -> f32 {
+    size_pt.map_or(1.0, |s| (s / MAC_MENU_BAR_PT).clamp(SIZE_RATIO_RANGE.0, SIZE_RATIO_RANGE.1))
+}
+
 pub fn font_px(size_pt: Option<f32>, scale: f32) -> f32 {
-    let ratio = size_pt.map_or(1.0, |s| (s / MAC_MENU_BAR_PT).clamp(SIZE_RATIO_RANGE.0, SIZE_RATIO_RANGE.1));
-    FONT_PX_AT_96DPI * ratio * scale
+    FONT_PX_AT_96DPI * size_ratio(size_pt) * scale
+}
+
+pub fn system_has_family(dw: &IDWriteFactory, family: &str) -> bool {
+    let mut fonts = None;
+    unsafe {
+        let _ = dw.GetSystemFontCollection(&mut fonts, false);
+    }
+    let Some(fonts) = fonts else { return false };
+    let (mut index, mut exists) = (0, BOOL(0));
+    unsafe { fonts.FindFamilyName(&HSTRING::from(family), &mut index, &mut exists).is_ok() && exists.as_bool() }
 }
 
 /// Plugins name macOS fonts (Menlo, Monaco, SF Mono, Helvetica) that Windows doesn't have.
@@ -77,7 +90,6 @@ pub struct Renderer {
     d2d: ID2D1Factory,
     dw: IDWriteFactory,
     formats: HashMap<(String, u32), IDWriteTextFormat>,
-    fonts: Option<IDWriteFontCollection>,
 }
 
 fn rgba(r: u8, g: u8, b: u8, a: f32) -> D2D1_COLOR_F {
@@ -89,26 +101,13 @@ impl Renderer {
         unsafe {
             let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
             let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
-            Ok(Self { d2d, dw, formats: HashMap::new(), fonts: None })
+            Ok(Self { d2d, dw, formats: HashMap::new() })
         }
-    }
-
-    fn installed(&mut self, family: &str) -> bool {
-        if self.fonts.is_none() {
-            let mut c = None;
-            unsafe {
-                let _ = self.dw.GetSystemFontCollection(&mut c, false);
-            }
-            self.fonts = c;
-        }
-        let Some(fonts) = &self.fonts else { return false };
-        let (mut index, mut exists) = (0, BOOL(0));
-        unsafe { fonts.FindFamilyName(&HSTRING::from(family), &mut index, &mut exists).is_ok() && exists.as_bool() }
     }
 
     fn format(&mut self, font: Font, scale: f32) -> Result<IDWriteTextFormat> {
         let px = font_px(font.size_pt, scale);
-        let family = family_for(font.family, |f| self.installed(f)).to_string();
+        let family = family_for(font.family, |f| system_has_family(&self.dw, f)).to_string();
         let key = (family, px.to_bits());
         if let Some(f) = self.formats.get(&key) {
             return Ok(f.clone());

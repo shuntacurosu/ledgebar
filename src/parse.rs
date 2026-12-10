@@ -12,6 +12,10 @@ impl Item {
     pub fn param(&self, key: &str) -> Option<&str> {
         self.params.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
     }
+
+    pub fn size_pt(&self) -> Option<f32> {
+        self.param("size").and_then(|s| s.parse().ok()).filter(|s: &f32| *s > 0.0)
+    }
 }
 
 #[derive(Debug, Clone, Default)]
