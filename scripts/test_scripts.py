@@ -80,6 +80,7 @@ class PublishRelease(unittest.TestCase):
         self.assertEqual(len(self.pr.check_notes("New stuff.")), 2)
         good = "Thanks to xbar. See the [code signing policy](https://github.com/x/y#code-signing-policy)."
         self.assertEqual(self.pr.check_notes(good), [])
+        self.assertEqual(len(self.pr.check_notes(good + " Runs on Windows " + "10 too.")), 1)
 
     def test_finds_a_draft_by_its_tag(self):
         releases = [{"tag_name": "v0.1.2", "draft": False}, {"tag_name": "v9.9.9", "draft": True, "assets": []}]

@@ -37,7 +37,15 @@ def gh_json(*args: str):
 
 
 def check_notes(notes: str) -> list[str]:
-    return [f"release notes lack {why}" for needle, why in REQUIRED_IN_NOTES.items() if needle not in notes]
+    errors = [f"release notes lack {why}" for needle, why in REQUIRED_IN_NOTES.items() if needle not in notes]
+    return errors + check_repo_module().mentions_of_old_windows("release notes", notes)
+
+
+def check_repo_module():
+    spec = importlib.util.spec_from_file_location("check_repo", HERE / "check-repo.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def release_with_tag(releases: list[dict], tag: str) -> dict:
