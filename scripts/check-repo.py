@@ -3,8 +3,6 @@
 Usage:
     python scripts/check-repo.py          # check what is tracked now (and staged)
     python scripts/check-repo.py <rev>    # check a past commit, e.g. to prove a rule
-
-Run by CI on every push. Each error says how to fix it.
 """
 
 import re
@@ -51,7 +49,6 @@ def main() -> int:
         for pattern, message in RULES:
             if pattern.search(path):
                 errors.append(message.format(path=path))
-    # 本家のプラグインを examples/ にコピーしてしまう間違いを、作者タグで見つける
     for path in files:
         if path.startswith("examples/plugins/"):
             for author in re.findall(r"<xbar\.author\.github>([^<]+)<", read(path, rev)):

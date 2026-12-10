@@ -1,9 +1,5 @@
 name: Release
 
-# v* のタグを push すると、ビルドしてドラフトの Release を作る。ノートを書いて公開するのは人がやる。
-# 手元のビルドではなく CI で作ることで、配布物がタグのソースから作られたことを誰でも追える
-# (SignPath Foundation の無料コード署名の申請条件でもある)。
-# workflow_dispatch は、タグを打たずにビルドだけ試すためのもの (Release は作らない)。
 on:
   push:
     tags: ['v*']

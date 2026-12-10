@@ -2,8 +2,7 @@
 #
 #   pwsh scripts/test-installer.ps1 [path\to\ledgebar-setup.exe]
 #
-# Runs in CI after the installer is built. Locally it installs into your account and removes
-# everything again; it stops any running Ledgebar first.
+# Installs into your account and removes everything again; it stops any running Ledgebar first.
 param([string]$Setup = "$PSScriptRoot\..\target\installer\ledgebar-setup.exe")
 $ErrorActionPreference = 'Stop'
 
@@ -35,7 +34,6 @@ Assert (Test-Path $Arp) 'install: registered in Settings > Apps'
 Assert (-not (RunValue)) 'install: Start at Login is off by default (no silent autostart)'
 Assert (Get-Process ledgebar -ErrorAction SilentlyContinue) 'install: Ledgebar launched'
 
-# ユーザーが後からメニューで Start at Login をオンにした状態を作る
 Set-ItemProperty $RunKey -Name Ledgebar -Value "`"$AppDir\ledgebar.exe`""
 
 Invoke-Quiet "$AppDir\unins000.exe"
@@ -48,7 +46,6 @@ Assert (-not (Test-Path 'HKCU:\Software\Ledgebar')) 'uninstall: app state key re
 Assert (Test-Path $Plugins) 'uninstall: user plugins kept'
 Assert (-not (Get-Process ledgebar -ErrorAction SilentlyContinue)) 'uninstall: Ledgebar stopped'
 
-# 試験で作られたプラグインのフォルダは片付ける (元から有ったものは触らない)
 if (-not $pluginsExisted) { Remove-Item "$env:APPDATA\Ledgebar" -Recurse -Force }
 
 if ($failures.Count) { throw "$($failures.Count) installer check(s) failed" }

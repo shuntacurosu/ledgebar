@@ -1,5 +1,3 @@
-"""Tests for the release scripts. Run: python -m unittest discover -s scripts -p "test_*.py" """
-
 import importlib.util
 import unittest
 from pathlib import Path
@@ -32,7 +30,6 @@ class BumpVersion(unittest.TestCase):
         self.assertIn('version = "0.101"', after)
 
     def test_rejects_the_regex_replace_that_broke_the_build(self):
-        # 実際に打ったコマンドと同じ置換。"0.1.1" の . が任意文字に一致し、windows の "0.101" も書き換わった
         import re
         broken = re.sub(r'(?m)^version = "0.1.1"', 'version = "0.1.2"', CARGO_0_1_1)
         self.assertNotIn('"0.101"', broken)
@@ -58,7 +55,6 @@ class PublishRelease(unittest.TestCase):
     pr = load("publish-release")
 
     def test_rejects_a_prerelease(self):
-        # 実際の事故: v0.1.0 を --prerelease で出し、README の releases/latest のリンクが 404 になった
         v010 = {"tag_name": "v0.1.0", "prerelease": True, "draft": False}
         errors = self.pr.check_published(v010, latest_tag="(none)")
         self.assertTrue(any("prerelease" in e for e in errors))

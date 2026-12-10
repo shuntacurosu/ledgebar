@@ -3,10 +3,6 @@
 Usage:
     python scripts/publish-release.py --notes notes.md            # version from Cargo.toml
     python scripts/publish-release.py --notes notes.md 0.1.3
-
-Steps: check the notes, publish the draft as the latest release (never a prerelease: README links
-to releases/latest, which skips prereleases and returned 404 once), download the files again and
-compare them with SHA256SUMS.txt, then write and validate the winget manifests.
 """
 
 import argparse

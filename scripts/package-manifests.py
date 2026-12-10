@@ -24,11 +24,11 @@ REPO = "shuntacurosu/ledgebar"
 ROOT = Path(__file__).resolve().parent.parent
 DESCRIPTION = "Put any script's output on your Windows taskbar. Runs xbar plugins on Windows 10/11."
 WINGET_ID = "shuntacurosu.Ledgebar"
-MANIFEST_VERSION = "1.28.0"  # winget-pkgs の PR テンプレートが指定するスキーマ
+MANIFEST_VERSION = "1.28.0"
 
 
 def product_code() -> str:
-    """Inno Setup の ProductCode ({AppId}_is1)。AppId は installer/ledgebar.iss だけに書く"""
+    """Inno Setup の ProductCode ({AppId}_is1)"""
     iss = (ROOT / "installer" / "ledgebar.iss").read_text(encoding="utf-8")
     m = re.search(r"^AppId=\{\{([0-9A-Fa-f-]{36})\}", iss, re.M)
     if not m:
@@ -41,8 +41,6 @@ def cargo_version() -> str:
 
 
 def asset_url(version: str) -> str:
-    # portable の exe ではなくインストーラーを登録する。portable だと winget uninstall が
-    # アプリの作ったショートカットや Start at Login のレジストリ値を消せない
     return f"https://github.com/{REPO}/releases/download/v{version}/ledgebar-setup.exe"
 
 

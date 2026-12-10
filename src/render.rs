@@ -1,9 +1,6 @@
-//! タスクバー上の帯を描く。
-//!
 //! 色キー透過のウィンドウは透明部分がマウスも素通りさせてしまい、文字の上でしか反応しない。
 //! 画素ごとのアルファを持つ layered ウィンドウ (UpdateLayeredWindow) に Direct2D で描き、
 //! 背景はアルファ 1/255 で塗る。見た目は透明のまま、全面でマウスを受け取れる。
-//! DirectWrite なのでカラー絵文字も描ける。
 
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Direct2D::Common::*;
@@ -15,9 +12,9 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
 pub const FONT_FAMILY: PCWSTR = w!("Segoe UI");
-pub const FONT_PX: f32 = 13.0; // 96 DPI 時
-pub const PAD_PX: f32 = 10.0; // 文字の左右の余白
-const INSET_PX: f32 = 4.0; // ホバー背景の上下の余白 (タスクバーのボタンと同じく少し内側)
+pub const FONT_PX: f32 = 13.0;
+pub const PAD_PX: f32 = 10.0;
+const INSET_PX: f32 = 4.0;
 const RADIUS_PX: f32 = 4.0;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -85,7 +82,6 @@ impl Renderer {
         unsafe { self.dw.CreateTextLayout(&wide, &f, w, h) }
     }
 
-    /// 文字列の描画幅 (物理ピクセル)
     pub fn measure(&mut self, text: &str, scale: f32) -> f32 {
         self.layout(text, 10_000.0, 100.0, scale)
             .and_then(|l| unsafe {
@@ -96,7 +92,6 @@ impl Renderer {
             .unwrap_or(text.chars().count() as f32 * 7.0 * scale)
     }
 
-    /// 帯を描いて、ウィンドウの位置・大きさ・中身を一度に更新する
     pub fn draw(
         &mut self,
         hwnd: HWND,

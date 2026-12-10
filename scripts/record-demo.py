@@ -6,12 +6,6 @@ Usage (Ledgebar running, ffmpeg on PATH, don't touch the mouse for ~15 s):
 The official demo uses four plugins, in this order:
     claude-today.2m.py and sys.10s.ps1 (examples/plugins), ethusd.1m.sh and fuzzyclock.1s.py (from xbar-plugins),
     all copied into the plugin folder Ledgebar is using
-
-Privacy:
-- A plain gradient window is placed behind the recorded area, so your desktop and open windows don't show.
-- The first item is never opened: claude-today's menu lists your project names.
-- Your tray icons, right of Ledgebar, are painted over with the taskbar color.
-- The cursor is moved back where it was when the script ends.
 """
 
 import ctypes
@@ -32,8 +26,8 @@ u.GetAncestor.restype = w.HWND
 u.FindWindowW.restype = w.HWND
 u.FindWindowExW.restype = w.HWND
 
-REC_W, REC_H = 570, 328  # 下 48px がタスクバー、上はメニューが開く余白
-TRAY_PAD = 117  # 録画範囲の右端を通知領域の左端からどれだけ右に取るか (メニューが右にはみ出すため)
+REC_W, REC_H = 570, 328
+TRAY_PAD = 117
 SECONDS = 9.5
 
 
@@ -59,11 +53,6 @@ def grab_gray(x, y, width, height):
 
 
 def find_items(tb):
-    """Ledgebar の各項目の中心 x を返す。
-
-    項目の境界は外から取れないので、文字の明るい画素の塊を項目とみなす。
-    1 項目内の空白 (CPU 22%  RAM 30% の間など) は 14px 未満なので、それより広い隙間で区切る。
-    """
     mid = (tb.top + tb.bottom) // 2
     xs = [x for x in range(tb.left, tb.right) if class_at(x, mid) == "LedgebarWindow"]
     if not xs:
@@ -116,7 +105,7 @@ def glide(x, y, dur):
     n = max(int(dur / 0.012), 1)
     for i in range(1, n + 1):
         t = i / n
-        t = t * t * (3 - 2 * t)  # ease in-out
+        t = t * t * (3 - 2 * t)
         u.SetCursorPos(int(x0 + (x - x0) * t), int(y0 + (y - y0) * t))
         time.sleep(0.012)
 
@@ -144,7 +133,7 @@ def main():
     bar_y = (tb.top + tb.bottom) // 2
     rx, ry = tray_left + TRAY_PAD - REC_W, tb.bottom - REC_H
     rest = (rx + REC_W // 2, ry + (REC_H - (tb.bottom - tb.top)) // 2)
-    hover = items[1:]  # 先頭 (claude-today) は通らない
+    hover = items[1:]
     target, neighbor = items[-1], items[-2]
     print(f"items at {items}; recording {REC_W}x{REC_H} at ({rx},{ry})")
 
@@ -167,7 +156,7 @@ def main():
                 time.sleep(0.5)
             click()
             time.sleep(1.3)
-            glide(neighbor, bar_y, 0.35)  # クリックせずにメニューが切り替わるところを見せる
+            glide(neighbor, bar_y, 0.35)
             time.sleep(1.0)
             glide(target, bar_y, 0.35)
             time.sleep(1.3)
@@ -179,7 +168,6 @@ def main():
             u.SetCursorPos(*orig)
         th.join()
 
-        # 通知領域 (Ledgebar より右) をタスクバーの色で塗り、自分のトレイアイコンを映さない
         tray_x = tray_left - rx
         bar_h = tb.bottom - tb.top
         color = subprocess.run(

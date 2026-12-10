@@ -20,7 +20,6 @@ SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 
 
 def set_package_version(text: str, version: str) -> str:
-    """Return text with [package].version replaced. Touches no other table."""
     out, in_package, done = [], False, False
     for line in text.splitlines(keepends=True):
         stripped = line.strip()
@@ -36,7 +35,6 @@ def set_package_version(text: str, version: str) -> str:
 
 
 def verify(before: str, after: str, version: str) -> None:
-    """Raise if the edit changed anything except [package].version."""
     old, new = tomllib.loads(before), tomllib.loads(after)
     if new["package"]["version"] != version:
         raise ValueError(f"[package].version is {new['package']['version']}, expected {version}")
@@ -55,7 +53,6 @@ def main() -> int:
     after = set_package_version(before, version)
     verify(before, after, version)
     CARGO.write_text(after, encoding="utf-8")
-    # Cargo.lock の自分の項目も更新する。CI は --locked なので、ずれていると落ちる
     subprocess.run(["cargo", "update", "--workspace", "--offline"], cwd=ROOT, check=True)
     print(f"Cargo.toml and Cargo.lock now at {version}")
     return 0

@@ -1,8 +1,3 @@
-//! スタートメニューのショートカット。Quit した後、Windows キー → 「Ledgebar」で戻れるようにする。
-//!
-//! 直接ダウンロードした exe や winget の portable 版は、スタートメニューに何も残らない。
-//! トレイアイコンも無いので、一度 Quit すると Ledgebar の存在ごと見失う。
-
 use std::path::{Path, PathBuf};
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Registry::*;
@@ -51,8 +46,6 @@ fn write_link(lnk: &Path, exe: &Path) -> Result<()> {
     }
 }
 
-/// 初回はショートカットを作る。2 回目以降は、残っていれば今の exe を指すように付け直し、
-/// ユーザーが消していたら作り直さない (消した意思を尊重する)。
 pub fn ensure() {
     let Ok(exe) = std::env::current_exe() else { return };
     let Some(dir) = programs_dir() else { return };
@@ -73,7 +66,6 @@ mod tests {
 
     #[test]
     fn writes_a_link_file() {
-        // 本物のスタートメニューには書かない
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         }

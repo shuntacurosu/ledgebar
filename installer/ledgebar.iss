@@ -1,12 +1,3 @@
-; Ledgebar のインストーラー (Inno Setup 6)。
-;
-;   ISCC /DAppVersion=0.1.2 installer\ledgebar.iss   ->  target\installer\ledgebar-setup.exe
-;
-; portable の exe だけだと、winget uninstall がアプリの作ったもの (スタートメニューのショートカット、
-; Start at Login のレジストリ値) を消せない。インストーラーとして登録しておけば、winget uninstall も
-; 「設定 → アプリ」からの削除も、このアンインストーラーを実行して全部片付く。
-; ユーザーが書いたプラグイン (%APPDATA%\Ledgebar\plugins) は消さない。
-
 #ifndef AppVersion
   #error Pass the version: ISCC /DAppVersion=x.y.z installer\ledgebar.iss
 #endif
@@ -21,7 +12,6 @@ AppPublisher=shuntacurosu
 AppPublisherURL=https://github.com/shuntacurosu/ledgebar
 AppSupportURL=https://github.com/shuntacurosu/ledgebar/issues
 AppUpdatesURL=https://github.com/shuntacurosu/ledgebar/releases
-; 管理者権限なしで、ユーザーごとに入れる (タスクバーもプラグインもユーザー単位なので)
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\Ledgebar
 DisableDirPage=yes
@@ -40,15 +30,12 @@ WizardStyle=modern
 LicenseFile=..\LICENSE
 
 [Tasks]
-; 初期値はオフ。winget の silent インストールでは画面が出ないので、オンだと黙って自動起動を仕込むことになる
-; (SignPath の規約「警告なしにシステム設定を変えない」にも反する)。後からメニューの Start at Login で選べる
 Name: startup; Description: "Start Ledgebar when I sign in"; Flags: unchecked
 
 [Files]
 Source: "..\target\release\ledgebar.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-; アプリ自身も初回起動で同じ場所に Ledgebar.lnk を作る。同じパスなので重複しない
 Name: "{userprograms}\Ledgebar"; Filename: "{app}\ledgebar.exe"; Comment: "Put any script's output on your Windows taskbar"
 
 [Registry]
@@ -83,7 +70,6 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
   begin
-    { インストール時に選ばなくても、後でメニューの Start at Login でオンにしていることがある }
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ledgebar');
     RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Ledgebar');
   end;

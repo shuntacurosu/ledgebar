@@ -4,8 +4,6 @@ Usage:
     uv run --with pillow scripts/make-icon.py
 
 Writes assets/ledgebar.ico (16-256 px, embedded into the exe by build.rs) and docs/icon.png (README header).
-Drawn at 1024 px and scaled down. The shapes are kept bold so it still reads at 16 px:
-a white bar with three colored dots.
 """
 
 from pathlib import Path
@@ -30,10 +28,8 @@ def draw() -> Image.Image:
     img.paste(vertical_gradient(S, (64, 78, 132), (24, 28, 46)), (0, 0), mask)
 
     d = ImageDraw.Draw(img)
-    # 棚 (= タスクバー)。下に少し影を落として浮いて見せる
     d.rounded_rectangle((150, 640, S - 150, 728), radius=44, fill=(10, 12, 22, 150))
     d.rounded_rectangle((150, 610, S - 150, 700), radius=44, fill=(236, 240, 248, 255))
-    # 棚の上のチップ (= プラグインの表示)
     chips = [((196, 404, 404, 580), (52, 199, 89)), ((440, 444, 604, 580), (255, 204, 0)), ((640, 380, 828, 580), (10, 132, 255))]
     for box, color in chips:
         d.rounded_rectangle(box, radius=48, fill=color + (255,))

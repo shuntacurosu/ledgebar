@@ -1,13 +1,9 @@
-//! Ledgebar: xbar 互換プラグインの出力を、Windows のタスクバー上に文字で表示する。
-//!
 //! Windows のトレイアイコンは文字を出せないので、タスクバーを owner にした最前面の
 //! layered ウィンドウを通知領域の左に重ね、そこにプラグインの 1 行目を描く。
 //! owner は常に owner より上に置かれるので、タスクバーをクリックしても潜らない。
-//! Explorer には何も注入しない。
 
 #![windows_subsystem = "windows"]
 // match の腕に未 import の定数名を書くと、何にでも一致する変数束縛になって以降の腕が全部死ぬ。
-// RUSTFLAGS の設定に関係なく、この 2 つは常にエラーにする
 #![deny(unreachable_patterns, non_snake_case)]
 
 mod autostart;
@@ -44,10 +40,9 @@ const TIMER_TICK: usize = 1;
 const TICK_MS: u32 = 250;
 const CYCLE: Duration = Duration::from_secs(5);
 const RESCAN: Duration = Duration::from_secs(3);
-const MARGIN_PX: f32 = 8.0; // 通知領域との隙間
+const MARGIN_PX: f32 = 8.0;
 const ERROR_COLOR: (u8, u8, u8) = (255, 138, 128);
 
-// build.rs が examples/plugins/ から生成する EXAMPLES
 include!(concat!(env!("OUT_DIR"), "/examples.rs"));
 
 struct Entry {
@@ -59,13 +54,13 @@ struct App {
     hwnd: HWND,
     dir: PathBuf,
     dark: bool,
-    entries: BTreeMap<String, Entry>, // ファイル名順 (xbar と同じ並び)
+    entries: BTreeMap<String, Entry>,
     tx: Sender<(PathBuf, RunResult)>,
     rx: Receiver<(PathBuf, RunResult)>,
     renderer: Renderer,
     widths: layout::StickyWidths,
     hover: Option<usize>,
-    active: Option<usize>, // メニューを開いている項目
+    active: Option<usize>,
     tracking_leave: bool,
     cycle: usize,
     next_cycle: Instant,
@@ -73,8 +68,8 @@ struct App {
     taskbar: HWND,
     visible: bool,
     origin: (i32, i32),
-    slots: Vec<(i32, i32)>, // 帯内の x 範囲
-    keys: Vec<String>,      // slots と同じ並びのファイル名
+    slots: Vec<(i32, i32)>,
+    keys: Vec<String>,
 }
 
 thread_local! {
@@ -103,8 +98,7 @@ fn is_dark_mode() -> bool {
     ok.is_err() || value == 0
 }
 
-/// uxtheme の序数 135 (SetPreferredAppMode) / 136 (FlushMenuThemes) は非公開 API だが、
-/// Notepad++ など多くのアプリがメニューのダーク化に使っている。失敗しても明るいメニューになるだけ
+/// uxtheme の序数 135 (SetPreferredAppMode) / 136 (FlushMenuThemes) は非公開 API
 fn enable_dark_menus() {
     unsafe {
         let Ok(ux) = LoadLibraryW(w!("uxtheme.dll")) else { return };
@@ -127,7 +121,6 @@ fn window_rect(h: HWND) -> RECT {
     r
 }
 
-/// 前面のウィンドウがモニター全体を覆っているか (全画面のゲームや動画の上に出ないため)
 fn foreground_is_fullscreen() -> bool {
     unsafe {
         let fg = GetForegroundWindow();
@@ -150,7 +143,6 @@ fn foreground_is_fullscreen() -> bool {
 }
 
 fn plugin_dir() -> PathBuf {
-    // 1) 環境変数 2) exe の隣の plugins (ポータブル運用) 3) %APPDATA%\Ledgebar\plugins
     if let Some(d) = std::env::var_os("LEDGEBAR_PLUGINS") {
         return PathBuf::from(d);
     }
@@ -167,7 +159,6 @@ fn ensure_plugin_dir(dir: &Path) {
     if dir.is_dir() {
         return;
     }
-    // 初回だけサンプルを置く。空のままだと起動しても何も見えず、動いているのかわからない
     if std::fs::create_dir_all(dir).is_ok() {
         for (name, body) in EXAMPLES {
             let _ = std::fs::write(dir.join(name), body);
@@ -260,7 +251,6 @@ impl App {
         changed
     }
 
-    /// タスクバーに出す文字と色
     fn label(&self, name: &str, e: &Entry) -> Option<(String, (u8, u8, u8))> {
         let r = e.result.as_ref()?;
         let fg = if self.dark { (255, 255, 255) } else { (26, 26, 26) };
@@ -349,7 +339,6 @@ impl App {
 
     fn tick(&mut self) {
         self.drain();
-        // 結果が無くても描き直す。タスクバーの大きさ・通知領域の幅・全画面の有無が変わるため
         self.render();
         if Instant::now() >= self.next_scan {
             self.next_scan = Instant::now() + RESCAN;
@@ -368,7 +357,6 @@ impl App {
                 );
             }
         }
-        // WM_MOUSELEAVE を取りこぼしても、カーソル位置でホバーを正す
         if self.hover.is_some() && self.index_at_screen(cursor_pos()).is_none() {
             self.set_hover(None);
         }
@@ -431,7 +419,6 @@ impl App {
     }
 }
 
-/// SystemTime を現地時刻の HH:MM:SS にする (追加のクレートを使わずに)
 fn local_hms(unix_secs: u64) -> String {
     use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
     use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
@@ -447,7 +434,6 @@ fn local_hms(unix_secs: u64) -> String {
     format!("{:02}:{:02}:{:02}", local.wHour, local.wMinute, local.wSecond)
 }
 
-/// 項目を押したときのメニュー。開いている間に別の項目へマウスが移ったら、そのメニューに切り替える
 fn menu_loop(hwnd: HWND, mut idx: usize) {
     loop {
         let prepared = with_app(|app| {
@@ -526,7 +512,6 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             LRESULT(0)
         }
         WM_LBUTTONDOWN | WM_RBUTTONDOWN => {
-            // メニューは離したときではなく押した瞬間に開く (メニューバーと同じ反応速度)
             let x = (lparam.0 & 0xffff) as i16 as i32;
             let idx = with_app(|app| app.slots.iter().position(|&(a, b)| a <= x && x < b)).flatten();
             if let Some(i) = idx {
@@ -554,7 +539,6 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
 fn main() -> Result<()> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        // 二重起動するとタスクバー上に重なって表示されるので防ぐ
         let _mutex = CreateMutexW(None, false, w!("Local\\ledgebar"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
             return Ok(());
@@ -626,7 +610,6 @@ fn main() -> Result<()> {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        // プラグインのスレッドは止める (子プロセスは実行中なら最後まで走らせる)
         APP.with(|a| a.borrow_mut().take());
     }
     Ok(())

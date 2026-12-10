@@ -1,5 +1,3 @@
-//! プラグインの検出と実行。1 プラグイン 1 スレッドで、ファイル名の更新間隔ごとに実行する。
-
 use crate::parse::{Output, parse_output};
 use std::io::Read;
 use std::os::windows::process::CommandExt;
@@ -41,10 +39,9 @@ impl Drop for Plugin {
     }
 }
 
-/// `name.5m.sh` の `5m` を読む。無ければ起動時と手動更新時だけ実行する (xbar と同じ)
 pub fn interval_from_name(name: &str) -> Option<Duration> {
     let mut parts = name.rsplit('.');
-    parts.next()?; // 拡張子
+    parts.next()?;
     let spec = parts.next()?;
     let digits: String = spec.chars().take_while(|c| c.is_ascii_digit()).collect();
     let n: u64 = digits.parse().ok()?;
@@ -56,7 +53,6 @@ pub fn interval_from_name(name: &str) -> Option<Duration> {
         "d" => n * 86_400_000,
         _ => return None,
     };
-    // 1 秒未満は子プロセスの起動が追いつかないので切り上げる
     Some(Duration::from_millis(ms.max(1000)))
 }
 
@@ -101,7 +97,6 @@ fn ext(path: &Path) -> String {
     path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase()
 }
 
-/// 拡張子から実行方法を決める。見つからない処理系は理由を返す
 fn command_for(path: &Path) -> Result<Command, String> {
     let p = path.as_os_str();
     let need = |what: &str| format!("{what} not found (needed for .{} plugins)", ext(path));
@@ -117,7 +112,6 @@ fn command_for(path: &Path) -> Result<Command, String> {
             c
         }
         "ps1" => {
-            // pwsh が無ければ Windows 標準の PowerShell 5.1 で動かす。
             // リダイレクト時の出力は OEM コードページになるので UTF-8 に固定する
             let ps = tool(&["pwsh.exe", "powershell.exe"]).ok_or_else(|| need("PowerShell"))?;
             let quoted = path.to_string_lossy().replace('\'', "''");
@@ -209,7 +203,6 @@ pub fn run_once(path: &Path, dark: bool) -> RunResult {
     RunResult { output, error, at: SystemTime::now() }
 }
 
-/// プラグインごとのスレッドを起こす。結果は `results` に送り、`notify` で UI スレッドを起こす
 pub fn spawn(
     path: PathBuf,
     dark: bool,
@@ -239,7 +232,6 @@ pub fn spawn(
     Plugin { path, tx }
 }
 
-/// メニュー項目の `bash=` / `shell=` を実行する
 pub fn run_shell_action(params: &[(String, String)], cwd: &Path, dark: bool) {
     let get = |k: &str| params.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.as_str());
     let Some(exe) = get("shell").or(get("bash")) else { return };
@@ -250,7 +242,6 @@ pub fn run_shell_action(params: &[(String, String)], cwd: &Path, dark: bool) {
     args.sort_by_key(|(n, _)| *n);
     let exe_path = Path::new(exe);
     let mut cmd = match command_for(exe_path) {
-        // .sh などのスクリプトなら対応する処理系で、それ以外はそのまま実行する
         Ok(c) if exe_path.extension().is_some() && ext(exe_path) != "exe" => c,
         _ => Command::new(exe),
     };

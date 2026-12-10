@@ -1,14 +1,9 @@
-//! 帯の上の項目の並び。
-
 use std::collections::HashMap;
 
-/// 項目ごとの、これまでで一番広かった幅。文字が短くなっても縮めないので、
-/// 数字やヘッダの巡回で左隣の項目がずれない。
 #[derive(Default)]
 pub struct StickyWidths(HashMap<String, f32>);
 
 impl StickyWidths {
-    /// `items` は (項目のキー, 今の文字に必要な幅)。各項目の (x0, x1) を左から詰めて返す
     pub fn arrange(&mut self, items: &[(String, f32)]) -> Vec<(f32, f32)> {
         let mut x = 0.0;
         items
@@ -28,7 +23,6 @@ impl StickyWidths {
     }
 }
 
-/// 帯の左上の画面座標。通知領域の左端から `margin` 空けて右寄せにする
 pub fn origin(tray_left: i32, taskbar_top: i32, width: i32, margin: i32) -> (i32, i32) {
     (tray_left - width - margin, taskbar_top)
 }

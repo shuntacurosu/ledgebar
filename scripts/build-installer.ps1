@@ -1,5 +1,4 @@
 # Build target\installer\ledgebar-setup.exe from target\release\ledgebar.exe.
-# The version comes from Cargo.toml. Used locally, by CI and by release.yml.
 #
 #   cargo build --release; pwsh scripts/build-installer.ps1
 $ErrorActionPreference = 'Stop'

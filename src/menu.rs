@@ -1,5 +1,3 @@
-//! Win32 のポップアップメニュー。
-//!
 //! TrackPopupMenuEx は閉じるまで戻らず、外側の 1 回目のクリックを「閉じる」ために消費する。
 //! そのままだと隣の項目を押しても 1 回目は閉じるだけになる。メニュー中のマウスを
 //! WH_MSGFILTER フックで覗き、別の項目に乗ったら EndMenu して切り替える (Mac のメニューバーと同じ)。
@@ -19,7 +17,6 @@ pub enum Action {
     Quit,
 }
 
-/// フックから参照する、帯上の各項目の画面座標
 pub struct HitMap {
     pub left: i32,
     pub top: i32,
@@ -98,7 +95,6 @@ impl Menu {
         }
     }
 
-    /// プラグイン出力の本体部分をメニューにする
     pub fn fill(&mut self, menu: HMENU, items: &[Item]) {
         for it in items {
             if it.separator {
@@ -114,7 +110,6 @@ impl Menu {
         }
     }
 
-    /// メニューを出す。(選ばれた動作, 切り替え先の項目) を返す
     pub fn track(mut self, owner: HWND, x: i32, y: i32, current: usize) -> (Option<Action>, Option<usize>) {
         TRACKING.with(|t| *t.borrow_mut() = Some(Tracking { current, switch_to: None }));
         unsafe {
@@ -148,7 +143,6 @@ unsafe extern "system" fn msg_filter(code: i32, wparam: WPARAM, lparam: LPARAM) 
                         t.switch_to = Some(i);
                         true
                     }
-                    // 開いている項目をもう一度押したら閉じるだけ
                     Some(_) if msg.message != WM_MOUSEMOVE => true,
                     _ => false,
                 }
@@ -181,9 +175,9 @@ mod tests {
 
     #[test]
     fn misses_outside_the_bar() {
-        assert_eq!(bar().hit(999, 1416), None); // 左の外
-        assert_eq!(bar().hit(1150, 1416), None); // 右の外 (通知領域側)
-        assert_eq!(bar().hit(1050, 1391), None); // 上 (開いているメニューの上)
-        assert_eq!(bar().hit(1050, 1440), None); // 下
+        assert_eq!(bar().hit(999, 1416), None);
+        assert_eq!(bar().hit(1150, 1416), None);
+        assert_eq!(bar().hit(1050, 1391), None);
+        assert_eq!(bar().hit(1050, 1440), None);
     }
 }

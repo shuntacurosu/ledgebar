@@ -22,7 +22,6 @@ jobs:
       - run: cargo build --release --locked
 
   installer:
-    # インストールとアンインストールを往復して、残る物と自動起動の初期値を確かめる
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7

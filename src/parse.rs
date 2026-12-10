@@ -1,4 +1,3 @@
-//! xbar プラグイン出力のパーサー。
 //! 書式: https://github.com/matryer/xbar-plugins/blob/main/CONTRIBUTING.md
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -17,9 +16,7 @@ impl Item {
 
 #[derive(Debug, Clone, Default)]
 pub struct Output {
-    /// 区切り `---` より前の行。複数あればタスクバー上で巡回表示する
     pub header: Vec<Item>,
-    /// 区切り以降。`--` の数で入れ子になる
     pub body: Vec<Item>,
 }
 
@@ -31,7 +28,6 @@ fn parse_params(s: &str) -> Vec<(String, String)> {
             chars.next();
             continue;
         }
-        // key
         let mut end = start;
         while let Some(&(i, c)) = chars.peek() {
             if c.is_ascii_alphanumeric() || c == '_' {
@@ -43,7 +39,6 @@ fn parse_params(s: &str) -> Vec<(String, String)> {
         }
         let key = s[start..end].to_ascii_lowercase();
         if chars.peek().map(|&(_, c)| c) != Some('=') {
-            // key=value でない語は読み飛ばす
             while let Some(&(_, c)) = chars.peek() {
                 if c.is_whitespace() {
                     break;
@@ -52,7 +47,7 @@ fn parse_params(s: &str) -> Vec<(String, String)> {
             }
             continue;
         }
-        chars.next(); // '='
+        chars.next();
         let value = match chars.peek().map(|&(_, c)| c) {
             Some(q @ ('"' | '\'')) => {
                 chars.next();
@@ -84,7 +79,6 @@ fn parse_params(s: &str) -> Vec<(String, String)> {
     out
 }
 
-/// 1 行を (入れ子の深さ, 項目) にする
 pub fn parse_line(raw: &str) -> (usize, Item) {
     let mut line = raw.trim_end_matches(['\r', '\n']);
     let mut depth = 0;
@@ -112,7 +106,6 @@ pub fn parse_line(raw: &str) -> (usize, Item) {
 }
 
 fn insert(list: &mut Vec<Item>, depth: usize, item: Item) {
-    // 親が無いのに深い行が来ても、xbar と同じく入れられる一番深い所に置く
     match list.last_mut() {
         Some(parent) if depth > 0 && !parent.separator => insert(&mut parent.children, depth - 1, item),
         _ => list.push(item),
@@ -140,7 +133,6 @@ pub fn parse_output(out: &str) -> Output {
     result
 }
 
-/// `color=` の値を RGB にする。xbar は CSS の色名も受け付けるので主なものに対応する
 pub fn parse_color(s: &str) -> Option<(u8, u8, u8)> {
     let s = s.trim();
     if let Some(hex) = s.strip_prefix('#') {

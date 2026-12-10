@@ -1,13 +1,8 @@
-//! exe にアイコンとバージョン情報を埋め込む。
-//! スタートメニュー、タスクマネージャー、エクスプローラーのプロパティで「Ledgebar」として見えるようにする。
-
 fn main() {
     embed_resources();
     embed_examples();
 }
 
-/// examples/plugins/ の中身を、初回起動で書き出すサンプルとして exe に埋め込む。
-/// ファイルを置くだけで入り、一覧を手で同期しない
 fn embed_examples() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples").join("plugins");
     let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file()).collect();

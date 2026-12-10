@@ -1,8 +1,3 @@
-//! ログイン時の自動起動。HKCU の Run キーに exe のパスを書く (管理者権限は要らない)。
-//!
-//! winget で入れた場合も exe の置き場所は更新で変わらないので、パスを直接書けば足りる。
-//! 値が別の場所の exe を指していたら (手で移動した等)、オンにし直したときに今の exe で上書きする。
-
 use windows::Win32::System::Registry::*;
 use windows::core::*;
 
@@ -47,7 +42,6 @@ mod tests {
 
     #[test]
     fn toggle_roundtrip() {
-        // 本物の "Ledgebar" の値には触らない
         let name = w!("LedgebarTest");
         set_value(name, true);
         assert!(is_set(name));
