@@ -3,9 +3,12 @@
 Usage:
     python scripts/check-repo.py          # check what is tracked now (and staged)
     python scripts/check-repo.py <rev>    # check a past commit, e.g. to prove a rule
+
+With target/release/ledgebar.exe built, it also checks the README's "about N KB" against it.
 """
 
 import hashlib
+import os
 import re
 import subprocess
 import sys
@@ -13,6 +16,8 @@ import sys
 OURS = "shuntacurosu"
 DEMO = "docs/demo.gif"
 DEMO_HASH = "docs/demo.gif.sha256"
+EXE = "target/release/ledgebar.exe"
+SIZE_TOLERANCE = 0.05
 
 RULES = [
     (re.compile(r"(^|/)__pycache__/|\.pyc$"),
@@ -75,10 +80,24 @@ def demo_not_from_script(files: list[str], rev: str | None) -> list[str]:
     return []
 
 
+def stale_size_claims(readme: str, exe_bytes: int) -> list[str]:
+    actual_kb = exe_bytes / 1000
+    return [f"README says the exe is about {kb} KB, but {EXE} is {actual_kb:.0f} KB. Update the README."
+            for kb in map(int, re.findall(r"about (\d+) KB", readme))
+            if abs(kb - actual_kb) > actual_kb * SIZE_TOLERANCE]
+
+
+def built_exe_size_claims(rev: str | None) -> list[str]:
+    if rev or not os.path.exists(EXE):
+        return []
+    return stale_size_claims(read("README.md", None), os.path.getsize(EXE))
+
+
 def main() -> int:
     rev = sys.argv[1] if len(sys.argv) > 1 else None
     files = tracked(rev)
-    errors = forbidden_paths(files) + foreign_examples(files, rev) + demo_not_from_script(files, rev)
+    errors = (forbidden_paths(files) + foreign_examples(files, rev) + demo_not_from_script(files, rev)
+              + built_exe_size_claims(rev))
     for e in errors:
         print(f"error: {e}")
     print(f"check-repo: {len(files)} files, {len(errors)} errors" + (f" at {rev}" if rev else ""))

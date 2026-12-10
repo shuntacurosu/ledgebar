@@ -20,6 +20,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
       - run: cargo build --release --locked
+      - name: README matches the built exe
+        run: python scripts/check-repo.py
 
   installer:
     name: Installer installs, then uninstalls without leftovers

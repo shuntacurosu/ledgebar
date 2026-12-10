@@ -21,6 +21,15 @@ version = "0.101"
 '''
 
 
+class CheckRepo(unittest.TestCase):
+    cr = load("check-repo")
+
+    def test_readme_size_claims_follow_the_exe(self):
+        readme = "One tiny exe, about 400 KB. Or ledgebar.exe (about 400 KB)."
+        self.assertEqual(len(self.cr.stale_size_claims(readme, 536_064)), 2)
+        self.assertEqual(self.cr.stale_size_claims("about 550 KB", 547_840), [])
+
+
 class BumpVersion(unittest.TestCase):
     bump = load("bump-version")
 

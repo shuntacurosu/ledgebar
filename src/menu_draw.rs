@@ -1,0 +1,280 @@
+//! GDI menus draw emoji in one color and ignore `color=`, so every item is owner-drawn with
+//! DirectWrite. Sizes and dark colors copy the native Windows 11 menu at 100 %. An owner-drawn menu
+//! loses the dark theme and gets the classic frame (items 3 px closer to the edge), so background
+//! and separators are ours too, and offsets add those 3 px. The frame's 1 px border stays light:
+//! win32k draws it, and neither a subclass nor DWMWA_BORDER_COLOR reaches it.
+
+use crate::image::Image;
+use std::cell::RefCell;
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Direct2D::Common::*;
+use windows::Win32::Graphics::Direct2D::*;
+use windows::Win32::Graphics::DirectWrite::*;
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::UI::Controls::*;
+use windows::Win32::UI::HiDpi::SystemParametersInfoForDpi;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::*;
+use windows_numerics::Vector2;
+
+const ROW_PX_AT_96DPI: f32 = 22.0;
+const TEXT_LEFT_PX_AT_96DPI: f32 = 36.0;
+const ICON_LEFT_PX_AT_96DPI: f32 = 6.0;
+const HOVER_INSET_X_PX_AT_96DPI: f32 = 3.0;
+const SEPARATOR_PX_AT_96DPI: f32 = 9.0;
+const SEPARATOR_INSET_PX_AT_96DPI: f32 = 6.0;
+const RIGHT_PAD_PX_AT_96DPI: f32 = 32.0;
+const HOVER_RADIUS_PX_AT_96DPI: f32 = 4.0;
+const DARK: Palette = Palette {
+    bg: (44, 44, 44),
+    separator: (62, 62, 62),
+    text: (255, 255, 255),
+    disabled: (109, 109, 109),
+    hover: (255, 255, 255, 0.043),
+};
+const LIGHT: Palette = Palette {
+    bg: (249, 249, 249),
+    separator: (229, 229, 229),
+    text: (0, 0, 0),
+    disabled: (160, 160, 160),
+    hover: (0, 0, 0, 0.04),
+};
+
+struct Palette {
+    bg: (u8, u8, u8),
+    separator: (u8, u8, u8),
+    text: (u8, u8, u8),
+    disabled: (u8, u8, u8),
+    hover: (u8, u8, u8, f32),
+}
+
+#[derive(Clone, Copy)]
+pub struct Style {
+    pub scale: f32,
+    pub dark: bool,
+}
+
+impl Style {
+    fn palette(&self) -> &'static Palette {
+        if self.dark { &DARK } else { &LIGHT }
+    }
+
+    pub fn background(&self) -> COLORREF {
+        colorref(self.palette().bg)
+    }
+}
+
+fn colorref((r, g, b): (u8, u8, u8)) -> COLORREF {
+    COLORREF(r as u32 | (g as u32) << 8 | (b as u32) << 16)
+}
+
+#[derive(Default)]
+pub struct Row {
+    pub separator: bool,
+    pub text: String,
+    pub color: Option<(u8, u8, u8)>,
+    pub image: Option<Image>,
+    pub submenu: bool,
+}
+
+struct Painter {
+    style: Style,
+    rows: Vec<Row>,
+    dw: IDWriteFactory,
+    rt: ID2D1DCRenderTarget,
+    format: IDWriteTextFormat,
+}
+
+thread_local! {
+    static PAINTER: RefCell<Option<Painter>> = const { RefCell::new(None) };
+}
+
+fn color(c: (u8, u8, u8), a: f32) -> D2D1_COLOR_F {
+    D2D1_COLOR_F { r: c.0 as f32 / 255.0, g: c.1 as f32 / 255.0, b: c.2 as f32 / 255.0, a }
+}
+
+fn menu_font(scale: f32) -> (HSTRING, f32) {
+    let mut ncm = NONCLIENTMETRICSW { cbSize: std::mem::size_of::<NONCLIENTMETRICSW>() as u32, ..Default::default() };
+    let dpi = (96.0 * scale).round() as u32;
+    let ok = unsafe {
+        SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS.0, ncm.cbSize, Some(&mut ncm as *mut _ as *mut _), 0, dpi)
+    };
+    let face = &ncm.lfMenuFont.lfFaceName;
+    let len = face.iter().position(|&c| c == 0).unwrap_or(face.len());
+    match ok {
+        Ok(()) if len > 0 && ncm.lfMenuFont.lfHeight != 0 => {
+            (HSTRING::from_wide(&face[..len]), ncm.lfMenuFont.lfHeight.unsigned_abs() as f32)
+        }
+        _ => (HSTRING::from("Segoe UI"), 12.0 * scale),
+    }
+}
+
+impl Painter {
+    fn new(style: Style, rows: Vec<Row>) -> Result<Self> {
+        unsafe {
+            let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
+            let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+            let props = D2D1_RENDER_TARGET_PROPERTIES {
+                r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_IGNORE },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                ..Default::default()
+            };
+            let rt = d2d.CreateDCRenderTarget(&props)?;
+            let (family, px) = menu_font(style.scale);
+            let format = dw.CreateTextFormat(
+                &family,
+                None,
+                DWRITE_FONT_WEIGHT_NORMAL,
+                DWRITE_FONT_STYLE_NORMAL,
+                DWRITE_FONT_STRETCH_NORMAL,
+                px,
+                w!(""),
+            )?;
+            format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+            format.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
+            Ok(Self { style, rows, dw, rt, format })
+        }
+    }
+
+    fn layout(&self, text: &str, w: f32, h: f32) -> Result<IDWriteTextLayout> {
+        let wide: Vec<u16> = text.encode_utf16().collect();
+        unsafe { self.dw.CreateTextLayout(&wide, &self.format, w, h) }
+    }
+
+    fn text_width(&self, text: &str) -> f32 {
+        self.layout(text, 10_000.0, 100.0)
+            .and_then(|l| unsafe {
+                let mut m = DWRITE_TEXT_METRICS::default();
+                l.GetMetrics(&mut m)?;
+                Ok(m.widthIncludingTrailingWhitespace)
+            })
+            .unwrap_or(0.0)
+    }
+
+    fn px(&self, at_96dpi: f32) -> f32 {
+        (at_96dpi * self.style.scale).round()
+    }
+
+    fn measure(&self, row: &Row) -> (u32, u32) {
+        if row.separator {
+            return (1, self.px(SEPARATOR_PX_AT_96DPI) as u32);
+        }
+        let image_h = row.image.as_ref().map_or(0.0, |i| i.h as f32 + self.px(6.0));
+        let h = self.px(ROW_PX_AT_96DPI).max(image_h);
+        let w = self.px(TEXT_LEFT_PX_AT_96DPI) + self.text_width(&row.text).ceil() + self.px(RIGHT_PAD_PX_AT_96DPI);
+        (w as u32, h as u32)
+    }
+
+    fn draw(&self, dis: &DRAWITEMSTRUCT, row: &Row) -> Result<()> {
+        let rc = dis.rcItem;
+        let (w, h) = ((rc.right - rc.left) as f32, (rc.bottom - rc.top) as f32);
+        let palette = self.style.palette();
+        let selected = dis.itemState.0 & ODS_SELECTED.0 != 0;
+        let disabled = dis.itemState.0 & (ODS_DISABLED.0 | ODS_GRAYED.0) != 0;
+        let checked = dis.itemState.0 & ODS_CHECKED.0 != 0;
+        unsafe {
+            self.rt.BindDC(dis.hDC, &rc)?;
+            self.rt.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+            self.rt.BeginDraw();
+            self.rt.Clear(Some(&color(palette.bg, 1.0)));
+            if row.separator {
+                let line = self.rt.CreateSolidColorBrush(&color(palette.separator, 1.0), None)?;
+                let (inset, y) = (self.px(SEPARATOR_INSET_PX_AT_96DPI), (h / 2.0).floor());
+                let r = D2D_RECT_F { left: inset, top: y, right: w - inset, bottom: y + self.style.scale.round() };
+                self.rt.FillRectangle(&r, &line);
+                return self.rt.EndDraw(None, None);
+            }
+            if selected && !disabled {
+                let (r, g, b, a) = palette.hover;
+                let brush = self.rt.CreateSolidColorBrush(&color((r, g, b), a), None)?;
+                let (radius, inset) = (self.px(HOVER_RADIUS_PX_AT_96DPI), self.px(HOVER_INSET_X_PX_AT_96DPI));
+                let rr = D2D1_ROUNDED_RECT {
+                    rect: D2D_RECT_F { left: inset, top: 0.0, right: w - inset, bottom: h },
+                    radiusX: radius,
+                    radiusY: radius,
+                };
+                self.rt.FillRoundedRectangle(&rr, &brush);
+            }
+            let fg = if disabled { palette.disabled } else { row.color.unwrap_or(palette.text) };
+            let brush = self.rt.CreateSolidColorBrush(&color(fg, 1.0), None)?;
+            if let Some(img) = &row.image {
+                let props = D2D1_BITMAP_PROPERTIES {
+                    pixelFormat: D2D1_PIXEL_FORMAT {
+                        format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                        alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                    },
+                    dpiX: 96.0,
+                    dpiY: 96.0,
+                };
+                let bmp = self.rt.CreateBitmap(
+                    D2D_SIZE_U { width: img.w, height: img.h },
+                    Some(img.premultiplied_bgra.as_ptr() as *const _),
+                    img.w * 4,
+                    &props,
+                )?;
+                let left = self.px(ICON_LEFT_PX_AT_96DPI);
+                let top = ((h - img.h as f32) / 2.0).round();
+                let dest = D2D_RECT_F { left, top, right: left + img.w as f32, bottom: top + img.h as f32 };
+                self.rt.DrawBitmap(&bmp, Some(&dest), if disabled { 0.4 } else { 1.0 }, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
+            } else if checked {
+                let (x, y, s) = (self.px(12.0), h / 2.0, self.style.scale);
+                self.rt.DrawLine(Vector2 { x, y }, Vector2 { x: x + 3.5 * s, y: y + 3.5 * s }, &brush, s, None);
+                self.rt.DrawLine(Vector2 { x: x + 3.5 * s, y: y + 3.5 * s }, Vector2 { x: x + 10.0 * s, y: y - 4.0 * s }, &brush, s, None);
+            }
+            if row.submenu {
+                let (x, y, s) = (w - self.px(17.0), h / 2.0, self.style.scale);
+                self.rt.DrawLine(Vector2 { x, y: y - 4.0 * s }, Vector2 { x: x + 4.0 * s, y }, &brush, s, None);
+                self.rt.DrawLine(Vector2 { x: x + 4.0 * s, y }, Vector2 { x, y: y + 4.0 * s }, &brush, s, None);
+            }
+            let text_left = self.px(TEXT_LEFT_PX_AT_96DPI);
+            let layout = self.layout(&row.text, (w - text_left).max(1.0), h)?;
+            self.rt.DrawTextLayout(Vector2 { x: text_left, y: 0.0 }, &layout, &brush, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+            self.rt.EndDraw(None, None)?;
+            if row.submenu {
+                // Windows draws the submenu arrow after WM_DRAWITEM unless the rest of the item is clipped away
+                let _ = ExcludeClipRect(dis.hDC, rc.left, rc.top, rc.right, rc.bottom);
+            }
+        }
+        Ok(())
+    }
+}
+
+pub fn begin(style: Style, rows: Vec<Row>) {
+    let painter = Painter::new(style, rows).ok();
+    PAINTER.with(|p| *p.borrow_mut() = painter);
+}
+
+pub fn end() {
+    PAINTER.with(|p| p.borrow_mut().take());
+}
+
+pub fn on_measure(lparam: LPARAM) -> bool {
+    let mis = unsafe { &mut *(lparam.0 as *mut MEASUREITEMSTRUCT) };
+    if mis.CtlType != ODT_MENU {
+        return false;
+    }
+    PAINTER.with(|p| {
+        let p = p.borrow();
+        let Some(p) = p.as_ref() else { return false };
+        let Some(row) = p.rows.get(mis.itemData) else { return false };
+        (mis.itemWidth, mis.itemHeight) = p.measure(row);
+        true
+    })
+}
+
+pub fn on_draw(lparam: LPARAM) -> bool {
+    let dis = unsafe { &*(lparam.0 as *const DRAWITEMSTRUCT) };
+    if dis.CtlType != ODT_MENU {
+        return false;
+    }
+    PAINTER.with(|p| {
+        let p = p.borrow();
+        let Some(p) = p.as_ref() else { return false };
+        let Some(row) = p.rows.get(dis.itemData) else { return false };
+        let _ = p.draw(dis, row);
+        true
+    })
+}

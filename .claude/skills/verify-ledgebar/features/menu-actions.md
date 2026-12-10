@@ -7,7 +7,7 @@ Menu items from a plugin can run a command (`bash=` with `paramN`), open a link 
 - `action-bash` choosing an item with `bash=` runs that script with its parameters in the plugin folder.
 - `action-disabled` a `disabled=true` item is grayed out and can't be chosen.
 - `action-submenu` `--` lines form a submenu.
-- `menu-emoji` `:zap:` style names become emoji from xbar's table (`data/emoji-shortcodes.txt`), unless the line has `emojize=false`. The same applies to the bar text. Native menus draw emoji in one color.
+- `menu-emoji` `:zap:` style names become emoji from xbar's table (`data/emoji-shortcodes.txt`), unless the line has `emojize=false`. The same applies to the bar text. Emoji render in color.
 - `action-refresh` Refresh re-runs the plugin at once (GAMMA counts its runs in `runs.txt`).
 
 ## How to get to it (user POV)

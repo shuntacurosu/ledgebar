@@ -11,6 +11,7 @@ mod emoji;
 mod image;
 mod layout;
 mod menu;
+mod menu_draw;
 mod parse;
 mod plugin;
 mod render;
@@ -33,6 +34,7 @@ use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::LibraryLoader::*;
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::ShellExecuteW;
@@ -40,8 +42,6 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
 const WM_APP_RESULTS: u32 = WM_APP + 1;
-// Win32_UI_Controls 機能を丸ごと有効にしないよう、この 1 つだけ定義する
-const WM_MOUSELEAVE: u32 = 0x02A3;
 const TIMER_TICK: usize = 1;
 const TICK_MS: u32 = 250;
 const CYCLE: Duration = Duration::from_secs(5);
@@ -111,6 +111,16 @@ fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 }
 
 fn is_dark_mode() -> bool {
+    match std::env::var("LEDGEBAR_THEME").as_deref() {
+        Ok("dark") => return true,
+        Ok("light") => return false,
+        _ => {}
+    }
+    match std::env::var("LEDGEBAR_THEME").as_deref() {
+        Ok("dark") => return true,
+        Ok("light") => return false,
+        _ => {}
+    }
     let mut value = 1u32;
     let mut size = std::mem::size_of::<u32>() as u32;
     let ok = unsafe {
@@ -451,7 +461,7 @@ impl App {
         let images = &mut self.images;
         let key = &self.slots.get(idx)?.key;
         let e = self.entries.get(key)?;
-        let mut m = Menu::new();
+        let mut m = Menu::new(menu_draw::Style { scale, dark: self.dark });
         let root = m.root();
         if let Some(r) = &e.result {
             if let Some(err) = &r.error {
@@ -612,6 +622,8 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             LRESULT(0)
         }
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        WM_MEASUREITEM if menu_draw::on_measure(lparam) => LRESULT(1),
+        WM_DRAWITEM if menu_draw::on_draw(lparam) => LRESULT(1),
         WM_DISPLAYCHANGE | WM_DPICHANGED | WM_SETTINGCHANGE => {
             with_app(App::render);
             unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }

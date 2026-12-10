@@ -36,6 +36,7 @@ uv run --with pillow scripts/make-icon.py                 # assets/ledgebar.ico 
 |---|---|
 | match の腕に未 import の定数を書かない（何にでも一致する変数になる） | `main.rs` の `#![deny(unreachable_patterns, non_snake_case)]` |
 | 警告を残さない | `.cargo/config.toml`（ローカルと CI） |
+| README の exe サイズ（「about N KB」）を実物と合わせる（400 KB のまま 536 KB になっていた） | `scripts/check-repo.py`（ビルド済みの exe と 5% 以内で照合。CI は build の後にも実行） |
 | CI で落ちるものをコミットしない（テストの失敗を `;` でつないだ commit が素通りした） | `.githooks/pre-commit`（`core.hooksPath`） |
 | キャッシュ・クラッシュダンプ・`plugins/`・他人のプラグインをコミットしない | `scripts/check-repo.py`（CI） |
 | 同梱サンプルの一覧を手で書かない | `build.rs` が `examples/plugins/` を自動で埋め込む |

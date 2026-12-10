@@ -3,10 +3,11 @@
 //! WH_MSGFILTER フックで覗き、別の項目に乗ったら EndMenu して切り替える (Mac のメニューバーと同じ)。
 
 use crate::image::{self, Image, Kind};
-use crate::parse::Item;
+use crate::menu_draw::{self, Row, Style};
+use crate::parse::{Item, parse_color};
 use std::cell::RefCell;
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::Graphics::Gdi::{CreateSolidBrush, DeleteObject, HBRUSH};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
@@ -54,44 +55,26 @@ thread_local! {
 
 pub struct Menu {
     root: HMENU,
+    style: Style,
+    background: HBRUSH,
     actions: Vec<Option<Action>>,
-    bitmaps: Vec<HBITMAP>,
-}
-
-/// Menus draw a 32-bit top-down DIB with premultiplied alpha as is, so the PNG's transparency survives.
-fn premultiplied_dib(img: &Image) -> Option<HBITMAP> {
-    let bmi = BITMAPINFO {
-        bmiHeader: BITMAPINFOHEADER {
-            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: img.w as i32,
-            biHeight: -(img.h as i32),
-            biPlanes: 1,
-            biBitCount: 32,
-            biCompression: BI_RGB.0,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    let mut bits = std::ptr::null_mut();
-    unsafe {
-        let bmp = CreateDIBSection(None, &bmi, DIB_RGB_COLORS, &mut bits, None, 0).ok()?;
-        std::ptr::copy_nonoverlapping(img.premultiplied_bgra.as_ptr(), bits as *mut u8, img.premultiplied_bgra.len());
-        Some(bmp)
-    }
-}
-
-fn wide(s: &str) -> Vec<u16> {
-    // & はアクセラレータ記号として食われるので二重にする
-    s.replace('&', "&&").encode_utf16().chain(Some(0)).collect()
+    rows: Vec<Row>,
 }
 
 impl Menu {
-    pub fn new() -> Self {
-        Self { root: unsafe { CreatePopupMenu().unwrap_or_default() }, actions: vec![None], bitmaps: vec![] }
+    pub fn new(style: Style) -> Self {
+        let root = unsafe { CreatePopupMenu().unwrap_or_default() };
+        let background = unsafe { CreateSolidBrush(style.background()) };
+        Self { root, style, background, actions: vec![None], rows: vec![] }
     }
 
     pub fn root(&self) -> HMENU {
         self.root
+    }
+
+    fn row(&mut self, row: Row) -> PCWSTR {
+        self.rows.push(row);
+        PCWSTR((self.rows.len() - 1) as *const u16)
     }
 
     pub fn add(&mut self, menu: HMENU, label: &str, action: Option<Action>, disabled: bool) {
@@ -99,29 +82,38 @@ impl Menu {
     }
 
     pub fn add_with(&mut self, menu: HMENU, label: &str, action: Option<Action>, disabled: bool, checked: bool) {
+        let row = Row { text: label.to_string(), ..Default::default() };
+        self.append(menu, row, action, disabled, checked);
+    }
+
+    fn append(&mut self, menu: HMENU, row: Row, action: Option<Action>, disabled: bool, checked: bool) {
         let id = self.actions.len();
         self.actions.push(action);
-        let mut flags = if disabled { MF_STRING | MF_GRAYED } else { MF_STRING };
+        let mut flags = MF_OWNERDRAW;
+        if disabled {
+            flags |= MF_GRAYED;
+        }
         if checked {
             flags |= MF_CHECKED;
         }
-        let w = wide(label);
+        let data = self.row(row);
         unsafe {
-            let _ = AppendMenuW(menu, flags, id, PCWSTR(w.as_ptr()));
+            let _ = AppendMenuW(menu, flags, id, data);
         }
     }
 
     pub fn separator(&mut self, menu: HMENU) {
+        let data = self.row(Row { separator: true, ..Default::default() });
         unsafe {
-            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+            let _ = AppendMenuW(menu, MF_SEPARATOR | MF_OWNERDRAW, 0, data);
         }
     }
 
-    pub fn submenu(&mut self, menu: HMENU, label: &str) -> HMENU {
-        let w = wide(label);
+    fn submenu(&mut self, menu: HMENU, row: Row) -> HMENU {
+        let data = self.row(row);
         unsafe {
             let sub = CreatePopupMenu().unwrap_or_default();
-            let _ = AppendMenuW(menu, MF_POPUP, sub.0 as usize, PCWSTR(w.as_ptr()));
+            let _ = AppendMenuW(menu, MF_POPUP | MF_OWNERDRAW, sub.0 as usize, data);
             sub
         }
     }
@@ -132,42 +124,41 @@ impl Menu {
                 self.separator(menu);
                 continue;
             }
-            if !it.children.is_empty() {
-                let sub = self.submenu(menu, &it.text);
+            let row = Row {
+                text: it.text.clone(),
+                color: it.param("color").and_then(parse_color),
+                image: image::of(&it.params).and_then(|(b64, kind)| images(b64, &kind)),
+                submenu: !it.children.is_empty(),
+                ..Default::default()
+            };
+            if row.submenu {
+                let sub = self.submenu(menu, row);
                 self.fill(sub, &it.children, images);
             } else {
                 let actionable = ["href", "bash", "shell", "refresh"].iter().any(|k| it.param(k).is_some());
                 let action = actionable.then(|| Action::Plugin(it.params.clone()));
-                self.add(menu, &it.text, action, it.param("disabled") == Some("true"));
+                self.append(menu, row, action, it.param("disabled") == Some("true"), false);
             }
-            if let Some(bmp) = image::of(&it.params).and_then(|(b64, kind)| images(b64, &kind)).and_then(|i| premultiplied_dib(&i)) {
-                self.set_last_bitmap(menu, bmp);
-            }
-        }
-    }
-
-    fn set_last_bitmap(&mut self, menu: HMENU, bmp: HBITMAP) {
-        self.bitmaps.push(bmp);
-        let mii = MENUITEMINFOW {
-            cbSize: std::mem::size_of::<MENUITEMINFOW>() as u32,
-            fMask: MIIM_BITMAP,
-            hbmpItem: bmp,
-            ..Default::default()
-        };
-        unsafe {
-            let last = (GetMenuItemCount(Some(menu)) - 1).max(0) as u32;
-            let _ = SetMenuItemInfoW(menu, last, true, &mii);
         }
     }
 
     pub fn track(mut self, owner: HWND, x: i32, y: i32, current: usize) -> Outcome {
         TRACKING.with(|t| *t.borrow_mut() = Some(Tracking { current, switch_to: None }));
+        menu_draw::begin(self.style, std::mem::take(&mut self.rows));
         unsafe {
+            let info = MENUINFO {
+                cbSize: std::mem::size_of::<MENUINFO>() as u32,
+                fMask: MIM_BACKGROUND | MIM_APPLYTOSUBMENUS,
+                hbrBack: self.background,
+                ..Default::default()
+            };
+            let _ = SetMenuInfo(self.root, &info);
             let hook = SetWindowsHookExW(WH_MSGFILTER, Some(msg_filter), None, GetCurrentThreadId()).ok();
             // 前面化しておかないと、メニュー外をクリックしても閉じない (TrackPopupMenu の既知の挙動)
             let _ = SetForegroundWindow(owner);
             let flags = TPM_RETURNCMD | TPM_BOTTOMALIGN | TPM_LEFTALIGN | TPM_NONOTIFY;
             let cmd = TrackPopupMenuEx(self.root, flags.0, x, y, owner, None).0 as usize;
+            menu_draw::end();
             if let Some(h) = hook {
                 let _ = UnhookWindowsHookEx(h);
             }
@@ -185,10 +176,8 @@ impl Menu {
 impl Drop for Menu {
     fn drop(&mut self) {
         unsafe {
-            let _ = DestroyMenu(self.root); // サブメニューもまとめて破棄されるが、項目の画像は破棄されない
-            for b in self.bitmaps.drain(..) {
-                let _ = DeleteObject(b.into());
-            }
+            let _ = DestroyMenu(self.root); // サブメニューもまとめて破棄される
+            let _ = DeleteObject(self.background.into());
         }
     }
 }
