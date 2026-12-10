@@ -11,6 +11,7 @@
 #![deny(unreachable_patterns, non_snake_case)]
 
 mod autostart;
+mod layout;
 mod menu;
 mod parse;
 mod plugin;
@@ -52,9 +53,6 @@ include!(concat!(env!("OUT_DIR"), "/examples.rs"));
 struct Entry {
     plugin: Plugin,
     result: Option<RunResult>,
-    /// 項目の幅は広がる方向にだけ追従させる。毎回の文字幅に合わせると、
-    /// 数字やヘッダの切り替えのたびに左隣の項目が全部ずれてちらついて見える
-    min_w: f32,
 }
 
 struct App {
@@ -65,6 +63,7 @@ struct App {
     tx: Sender<(PathBuf, RunResult)>,
     rx: Receiver<(PathBuf, RunResult)>,
     renderer: Renderer,
+    widths: layout::StickyWidths,
     hover: Option<usize>,
     active: Option<usize>, // メニューを開いている項目
     tracking_leave: bool,
@@ -221,9 +220,12 @@ impl App {
             .unwrap_or_default();
         let names: Vec<String> =
             found.iter().filter_map(|p| p.file_name()?.to_str().map(String::from)).collect();
-        let before = self.entries.len();
-        self.entries.retain(|k, _| names.contains(k));
-        let removed = before != self.entries.len();
+        let gone: Vec<String> = self.entries.keys().filter(|k| !names.contains(k)).cloned().collect();
+        for k in &gone {
+            self.entries.remove(k);
+            self.widths.forget(k);
+        }
+        let removed = !gone.is_empty();
         for (path, name) in found.into_iter().zip(names) {
             if self.entries.contains_key(&name) {
                 continue;
@@ -232,7 +234,7 @@ impl App {
             let p = plugin::spawn(path, self.dark, self.tx.clone(), move || unsafe {
                 let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_APP_RESULTS, WPARAM(0), LPARAM(0));
             });
-            self.entries.insert(name, Entry { plugin: p, result: None, min_w: 0.0 });
+            self.entries.insert(name, Entry { plugin: p, result: None });
         }
         if removed {
             self.render();
@@ -294,18 +296,15 @@ impl App {
             .iter()
             .filter_map(|(k, e)| self.label(k, e).map(|(t, c)| (k.clone(), t, c)))
             .collect();
-        let mut x = 0.0f32;
-        let mut cells_src = Vec::new();
-        for (key, text, color) in &labels {
-            let need = self.renderer.measure(text, scale) + 2.0 * PAD_PX * scale;
-            let e = self.entries.get_mut(key).unwrap();
-            e.min_w = e.min_w.max(need.ceil());
-            cells_src.push((text, *color, x, x + e.min_w));
-            x += e.min_w;
-        }
-        let width = x.ceil() as i32;
-        self.origin = (right - width - (MARGIN_PX * scale) as i32, tb.top);
-        self.slots = cells_src.iter().map(|c| (c.2 as i32, c.3 as i32)).collect();
+        let needs: Vec<(String, f32)> = labels
+            .iter()
+            .map(|(key, text, _)| (key.clone(), self.renderer.measure(text, scale) + 2.0 * PAD_PX * scale))
+            .collect();
+        let spans = self.widths.arrange(&needs);
+        let width = spans.last().map_or(0.0, |s| s.1).ceil() as i32;
+        self.origin = layout::origin(right, tb.top, width, (MARGIN_PX * scale) as i32);
+        self.slots = spans.iter().map(|&(a, b)| (a as i32, b as i32)).collect();
+        let cells_src: Vec<_> = labels.iter().zip(&spans).map(|((_, t, c), &(a, b))| (t, *c, a, b)).collect();
         self.keys = labels.iter().map(|l| l.0.clone()).collect();
         HITMAP.with(|h| {
             *h.borrow_mut() = HitMap { left: self.origin.0, top: self.origin.1, height, slots: self.slots.clone() }
@@ -602,6 +601,7 @@ fn main() -> Result<()> {
             tx,
             rx,
             renderer: Renderer::new()?,
+            widths: layout::StickyWidths::default(),
             hover: None,
             active: None,
             tracking_leave: false,

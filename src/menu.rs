@@ -163,3 +163,27 @@ unsafe extern "system" fn msg_filter(code: i32, wparam: WPARAM, lparam: LPARAM) 
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::HitMap;
+
+    fn bar() -> HitMap {
+        HitMap { left: 1000, top: 1392, height: 48, slots: vec![(0, 100), (100, 150)] }
+    }
+
+    #[test]
+    fn hits_the_item_under_the_cursor() {
+        assert_eq!(bar().hit(1000, 1392), Some(0));
+        assert_eq!(bar().hit(1099, 1439), Some(0));
+        assert_eq!(bar().hit(1100, 1416), Some(1));
+    }
+
+    #[test]
+    fn misses_outside_the_bar() {
+        assert_eq!(bar().hit(999, 1416), None); // 左の外
+        assert_eq!(bar().hit(1150, 1416), None); // 右の外 (通知領域側)
+        assert_eq!(bar().hit(1050, 1391), None); // 上 (開いているメニューの上)
+        assert_eq!(bar().hit(1050, 1440), None); // 下
+    }
+}
