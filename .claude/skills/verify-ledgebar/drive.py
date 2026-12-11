@@ -15,6 +15,10 @@
     python .claude/skills/verify-ledgebar/drive.py settings                  # fields of the open settings window
     python .claude/skills/verify-ledgebar/drive.py settings-set <i> <value>  # fill field i (text, true/false, option)
     python .claude/skills/verify-ledgebar/drive.py settings-save
+    python .claude/skills/verify-ledgebar/drive.py browser                   # status, list size, details of the plugin browser
+    python .claude/skills/verify-ledgebar/drive.py browser-search <text>
+    python .claude/skills/verify-ledgebar/drive.py browser-select <row>
+    python .claude/skills/verify-ledgebar/drive.py browser-install           # clicks Install and answers Yes to its questions
     python .claude/skills/verify-ledgebar/drive.py autohide   # turns taskbar auto-hide on, then restores it
     python .claude/skills/verify-ledgebar/drive.py collect <file in the plugin folder>
     python .claude/skills/verify-ledgebar/drive.py cleanup
@@ -53,6 +57,7 @@ u.WindowFromPoint.argtypes = [w.POINT]
 u.GetAncestor.restype = w.HWND
 u.FindWindowW.restype = w.HWND
 u.FindWindowExW.restype = w.HWND
+u.GetDlgItem.restype = w.HWND
 
 
 def out(**kv):
@@ -182,6 +187,59 @@ def settings_fields(h):
 
     u.EnumChildWindows(h, proc(each), 0)
     return found
+
+
+LB_GETCOUNT, LB_SETCURSEL, LB_GETTEXT, LB_GETTEXTLEN = 0x18B, 0x186, 0x189, 0x18A
+BROWSER_IDS = {"search": 10, "list": 11, "view": 12, "install": 13}
+
+
+def browser_window():
+    h = u.FindWindowW("LedgebarBrowser", None)
+    if not h:
+        fail("no plugin browser is open")
+    return h
+
+
+def window_text(h):
+    # GetWindowTextW doesn't read another process's controls; WM_GETTEXT does
+    n = u.SendMessageW(h, 0x000E, 0, 0)  # WM_GETTEXTLENGTH
+    buf = ctypes.create_unicode_buffer(n + 1)
+    u.SendMessageW(h, WM_GETTEXT, n + 1, ctypes.addressof(buf))
+    return buf.value
+
+
+def browser_state(h):
+    statics, details = [], ""
+    proc = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+
+    def each(c, _):
+        nonlocal details
+        cls = ctypes.create_unicode_buffer(32)
+        u.GetClassNameW(c, cls, 32)
+        if cls.value == "Static":
+            statics.append(window_text(c))
+        elif cls.value == "Edit" and u.GetDlgCtrlID(c) == 0:
+            details = window_text(c)
+        return True
+
+    u.EnumChildWindows(h, proc(each), 0)
+    lst = u.GetDlgItem(h, BROWSER_IDS["list"])
+    install = u.GetDlgItem(h, BROWSER_IDS["install"])
+    return {"status": statics[0] if statics else "", "rows": u.SendMessageW(lst, LB_GETCOUNT, 0, 0),
+            "install_enabled": bool(u.IsWindowEnabled(install)), "details": details}
+
+
+def answer_yes_to_message_boxes(owner_pid, seconds=3.0):
+    """Presses Yes (IDYES = 6) on Ledgebar's message boxes (#32770) until none shows for a moment."""
+    answered, deadline = 0, time.time() + seconds
+    while time.time() < deadline:
+        box = u.FindWindowW("#32770", "Ledgebar")
+        if box:
+            u.SendMessageW(box, WM_COMMAND, 6, 0)
+            answered += 1
+            deadline = time.time() + 1.0
+        time.sleep(0.2)
+    return answered
 
 
 def cmd_bars():
@@ -422,6 +480,28 @@ def main():
         u.SendMessageW(settings_window(), WM_COMMAND, 1, 0)
         time.sleep(0.4)
         out(ok=True, still_open=bool(u.FindWindowW("LedgebarSettings", None)))
+    elif c == "browser":
+        out(ok=True, **browser_state(browser_window()))
+    elif c == "browser-search":
+        h = browser_window()
+        buf = ctypes.create_unicode_buffer(args[0])
+        u.SendMessageW(u.GetDlgItem(h, BROWSER_IDS["search"]), WM_SETTEXT, 0, ctypes.addressof(buf))
+        time.sleep(0.3)
+        out(ok=True, **browser_state(h))
+    elif c == "browser-select":
+        h = browser_window()
+        lst = u.GetDlgItem(h, BROWSER_IDS["list"])
+        u.SendMessageW(lst, LB_SETCURSEL, int(args[0]), 0)
+        u.SendMessageW(h, WM_COMMAND, (1 << 16) | BROWSER_IDS["list"], lst)
+        deadline = time.time() + 15
+        while time.time() < deadline and "Loading" in browser_state(h)["details"]:
+            time.sleep(0.3)
+        out(ok=True, **browser_state(h))
+    elif c == "browser-install":
+        h = browser_window()
+        u.PostMessageW(h, WM_COMMAND, BROWSER_IDS["install"], 0)
+        answered = answer_yes_to_message_boxes(None)
+        out(ok=True, answered=answered, **browser_state(h))
     elif c == "alt":
         u.keybd_event(0x12, 0, 0 if args[0] == "down" else 2, 0)
         time.sleep(0.4)

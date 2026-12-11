@@ -18,6 +18,7 @@ pub enum Action {
     Refresh,
     Settings,
     OpenFolder,
+    Browse,
     ToggleAutostart,
     Quit,
 }

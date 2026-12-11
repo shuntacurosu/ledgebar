@@ -19,6 +19,11 @@ mod parse;
 mod plugin;
 mod render;
 mod settings;
+mod ui;
+mod json;
+mod net;
+mod catalog;
+mod browser;
 mod shortcut;
 mod vars;
 
@@ -243,7 +248,7 @@ fn open_path(p: &Path) {
     }
 }
 
-fn open_url(url: &str) {
+pub(crate) fn open_url(url: &str) {
     let w: Vec<u16> = url.encode_utf16().chain(Some(0)).collect();
     unsafe {
         ShellExecuteW(None, w!("open"), PCWSTR(w.as_ptr()), None, None, SW_SHOWNORMAL);
@@ -607,6 +612,7 @@ impl App {
         }
         m.add(root, "Refresh", Some(Action::Refresh), false);
         m.add(root, "Open Plugin Folder", Some(Action::OpenFolder), false);
+        m.add(root, "Browse Plugins…", Some(Action::Browse), false);
         m.separator(root);
         m.add_with(root, "Start at Login", Some(Action::ToggleAutostart), false, autostart::enabled_for_this_exe());
         m.add(root, "Quit Ledgebar", Some(Action::Quit), false);
@@ -634,6 +640,22 @@ impl App {
                 settings::open(&e.plugin.path, self.dark, scale, Box::new(refresh));
             }
             Action::OpenFolder => open_path(&self.dir),
+            Action::Browse => {
+                let (dark, scale) = (self.dark, self.bars.first().map_or(1.0, Bar::scale));
+                let installed = move |path: &Path| {
+                    with_app(App::scan);
+                    let Some(name) = path.file_name().and_then(|n| n.to_str()).map(String::from) else { return };
+                    let refresh = move || {
+                        with_app(|app| {
+                            if let Some(e) = app.entries.get(&name) {
+                                e.plugin.refresh();
+                            }
+                        });
+                    };
+                    settings::open(path, dark, scale, Box::new(refresh));
+                };
+                browser::open(&self.dir, dark, scale, Box::new(installed));
+            }
             Action::ToggleAutostart => autostart::set_for_this_exe(!autostart::enabled_for_this_exe()),
             Action::Quit => unsafe {
                 let _ = DestroyWindow(self.hwnd);
@@ -866,7 +888,7 @@ fn main() -> Result<()> {
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            if settings::take_dialog_message(&msg) {
+            if ui::take_dialog_message(&msg) {
                 continue;
             }
             let _ = TranslateMessage(&msg);

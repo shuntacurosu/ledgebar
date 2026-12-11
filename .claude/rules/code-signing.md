@@ -5,6 +5,9 @@ paths:
   - ".github/**"
   - "src/autostart.rs"
   - "src/shortcut.rs"
+  - "src/net.rs"
+  - "src/catalog.rs"
+  - "src/browser.rs"
 ---
 
 # コード署名（SignPath Foundation に申請予定）
@@ -28,7 +31,8 @@ paths:
 - ダウンロードやリリースのページにも「Code signing policy」へのリンクを置く（Release ノートに入れる）。
 - 署名は毎回手動承認。自分たちのソースから作ったものだけを署名する（同梱するのは良いが、他人のバイナリを署名しない）。
 - 外部にデータを送る機能を足すなら、プライバシーポリシーを用意し、インストール時に表示し、無効化の選択肢を付ける。
-  README のプライバシーの文言（Ledgebar 自体は通信しない）が嘘にならないよう、通信を足すときは必ず見直す。
+  今の通信は Browse Plugins… を開いたときの GitHub からの取得だけ（ユーザーの操作が起点、テレメトリーなし。README の Privacy に記載）。
+  それ以外の通信を足すときは README の文言を必ず見直し、方針としてメンテナーに確認する。
 
 ## 承認後の作業（まだやっていない）
 

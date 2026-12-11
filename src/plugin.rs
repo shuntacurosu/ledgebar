@@ -93,15 +93,33 @@ fn tool(names: &[&str]) -> Option<PathBuf> {
     names.iter().find_map(|n| find_in_path(n))
 }
 
+pub fn runs_extension(ext: &str) -> bool {
+    matches!(ext, "sh" | "bash" | "zsh" | "py" | "ps1" | "js" | "rb" | "exe" | "cmd" | "bat")
+}
+
 pub fn is_plugin_file(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     if name.starts_with('.') || name.starts_with('_') || !path.is_file() {
         return false;
     }
-    matches!(
-        ext(path).as_str(),
-        "sh" | "bash" | "zsh" | "py" | "ps1" | "js" | "rb" | "exe" | "cmd" | "bat"
-    )
+    runs_extension(&ext(path))
+}
+
+/// The runtime a plugin with this extension needs, when it isn't installed (for the plugin browser).
+pub fn missing_runtime(ext: &str) -> Option<&'static str> {
+    let found = match ext {
+        "sh" | "bash" | "zsh" => git_bash().is_some(),
+        "py" => tool(&["python.exe", "py.exe"]).is_some(),
+        "js" => tool(&["node.exe"]).is_some(),
+        "rb" => tool(&["ruby.exe"]).is_some(),
+        _ => true,
+    };
+    (!found).then_some(match ext {
+        "py" => "Python",
+        "js" => "Node.js",
+        "rb" => "Ruby",
+        _ => "Git for Windows (for bash)",
+    })
 }
 
 fn ext(path: &Path) -> String {

@@ -46,8 +46,9 @@ fn parse_declaration(s: &str) -> Option<Declared> {
     valid_name.then(|| Declared { kind, name: name.to_string(), default, description, options })
 }
 
+/// xbar's metadata parser trims both quote characters from the ends (`strings.Trim(v, "\"'")`).
 fn unquote(s: &str) -> String {
-    s.strip_prefix('"').and_then(|t| t.strip_suffix('"')).unwrap_or(s).to_string()
+    s.trim_matches(|c| c == '"' || c == '\'').to_string()
 }
 
 pub fn json_path(plugin: &Path) -> PathBuf {
@@ -255,9 +256,13 @@ mod tests {
 # <xbar.var>number(VAR_DECIMALS=2): Decimal places.</xbar.var>
 # <xbar.var>string(CSRFTOKEN): Your csrf token</xbar.var>
 # <xbar.var>select(VAR_STYLE="normal"): Which style to use. [small, normal, big]</xbar.var>
+#  <xbar.var>string(VAR_MENU_BAR_TEXT='🤖'): The text that will appear in the Menu Bar</xbar.var>
+#  <xbar.var>string(VAR_OPEN_ROUTER_API_KEY=''): Your OpenRouter API Key</xbar.var>
 "#;
         let d = declared(src);
-        assert_eq!(d.len(), 5);
+        assert_eq!(d.len(), 7);
+        assert_eq!(d[5].default.as_deref(), Some("🤖"));
+        assert_eq!(d[6].default.as_deref(), Some(""));
         assert_eq!((d[0].name.as_str(), d[0].default.as_deref()), ("VAR_HF_CRITICAL", Some("1.30")));
         assert_eq!(d[1].default.as_deref(), Some("true"));
         assert_eq!(d[2].default.as_deref(), Some("2"));

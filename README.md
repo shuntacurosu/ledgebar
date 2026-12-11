@@ -33,7 +33,7 @@ Windows users have asked for it [since 2021](https://github.com/matryer/xbar/iss
 - **Your xbar plugins, unchanged.** Bash, Python, Node, Ruby, plus PowerShell and batch files.
 - **Menus that feel native.** These are real Win32 menus, drawn to match Windows 11 in dark or light mode, with color emoji and colored items. As on a Mac menu bar, you can slide the mouse from one item to the next to switch menus.
 - **Nothing gets hacked into Explorer.** There is no DLL injection and no taskbar patching. Ledgebar is a separate window that stays above the taskbar.
-- **One tiny exe.** It's written in Rust, about 610 KB, and needs no runtime. Text is drawn with DirectWrite, so color emoji work.
+- **One tiny exe.** It's written in Rust, about 690 KB, and needs no runtime. Text is drawn with DirectWrite, so color emoji work.
 
 ## 🙏 Standing on the shoulders of xbar
 
@@ -55,7 +55,7 @@ Two example plugins appear next to the clock: today's Claude Code token usage an
 
 To uninstall, use **Settings → Apps**. It removes Ledgebar, its Start Menu shortcut and the Start at Login entry. Your plugins in `%APPDATA%\Ledgebar\plugins` are kept.
 
-Prefer no installer? [`ledgebar.exe`](../../releases/latest/download/ledgebar.exe) (about 610 KB) runs on its own too. On its first run it adds a Start Menu shortcut so you can find it again; delete the shortcut if you don't want it, and Ledgebar won't recreate it.
+Prefer no installer? [`ledgebar.exe`](../../releases/latest/download/ledgebar.exe) (about 690 KB) runs on its own too. On its first run it adds a Start Menu shortcut so you can find it again; delete the shortcut if you don't want it, and Ledgebar won't recreate it.
 
 Release files are built by GitHub Actions from this repository. See the [code signing policy](#code-signing-policy).
 
@@ -74,6 +74,10 @@ cargo build --release   # target\release\ledgebar.exe
 </details>
 
 ## Using xbar plugins
+
+Choose **Browse Plugins…** in any menu. It lists every plugin in [xbar-plugins](https://github.com/matryer/xbar-plugins), shows what one does and anything that keeps it from running on Windows (a macOS-only command, a missing Python package), and installs it after you confirm. A plugin with settings opens its settings window right away.
+
+You can also add plugins by hand:
 
 1. Find a plugin on **[xbarapp.com](https://xbarapp.com/docs/plugins/)** or in **[xbar-plugins](https://github.com/matryer/xbar-plugins)**.
 2. Drop the file into your plugin folder (**Open Plugin Folder** in any menu). Keep its name: `ethusd.1m.sh` means "run every minute".
@@ -139,7 +143,7 @@ You only need an interpreter for the plugins that use it. Ledgebar itself needs 
 | `---` menu, `--` submenus, separators | |
 | `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | |
 | `alternate=true` (hold **Alt**, the Mac's Option, while a menu is open) | |
-| `color` (taskbar and menu text), `length`, `trim`, `disabled` | Plugin browser / installer |
+| `color` (taskbar and menu text), `length`, `trim`, `disabled` | |
 | `XBARDarkMode` / `BitBarDarkMode` env vars | |
 | `<xbar.var>` settings window, defaults and `.vars.json` values | |
 | `image=` / `templateImage=` (PNG, JPEG, GIF) on the taskbar and in menus | |
@@ -168,7 +172,7 @@ Ledgebar puts a bar on every taskbar if you have several monitors, and follows a
 - [x] `image=` support
 - [ ] Code signing
 - [x] `<xbar.var>` settings window
-- [ ] Browse and install plugins from xbar-plugins
+- [x] Browse and install plugins from xbar-plugins
 
 ## FAQ
 
@@ -200,7 +204,7 @@ The Windows binaries are **not code-signed yet**. We plan to apply to the [SignP
 
 **Privacy**
 
-Ledgebar will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Ledgebar itself only runs the plugin scripts in your plugin folder and opens links you click. What a plugin does, including any network access, is defined by that plugin's script, which you choose to install. The two bundled example plugins only read local information: Claude Code logs on your disk, and CPU and memory usage.
+Ledgebar will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Ledgebar itself only runs the plugin scripts in your plugin folder and opens links you click. When you open **Browse Plugins…**, it downloads the list of xbar-plugins from GitHub (`api.github.com`), and the plugins you select or install (`raw.githubusercontent.com`); these requests carry nothing about you beyond what any web request does. Ledgebar sends no usage data or telemetry. What a plugin does, including any network access, is defined by that plugin's script, which you choose to install. The two bundled example plugins only read local information: Claude Code logs on your disk, and CPU and memory usage.
 
 ## License
 

@@ -22,10 +22,10 @@ Preconditions:
 
 - **Default.** `$D shot beta-default` shows `BETA 22`.
 - **Action.** Run `$D click 0`, `$D menu-key down 1`, `$D menu-key enter`. Within 2 s, `$D collect marker.txt` returns `content` starting with `marked`, the default of `VAR_MARK`.
-- **Override.** Write `{"VAR_N": 99}` to `target\verify\plugins\2-beta.30s.py.vars.json`. Run `$D click 1`, `$D menu-key up 4`, `$D menu-key enter`. Within 2 s, `$D shot beta-99` shows `BETA 99`, and `$D doctor` still counts 3 items.
+- **Override.** Write `{"VAR_N": 99}` to `target\verify\plugins\2-beta.30s.py.vars.json`. Run `$D click 1`, `$D menu-key up 5`, `$D menu-key enter`. Within 2 s, `$D shot beta-99` shows `BETA 99`, and `$D doctor` still counts 3 items.
 
-- **Settings window.** Delete `2-beta.30s.py.vars.json` if present. Run `$D click 1`, `$D menu-key up 5`, `$D menu-key enter`. `$D settings` lists `22`, `hello`, `true`, `normal`. Run `$D settings-set 0 99`, `$D settings-set 1 'world "quoted"'`, `$D settings-set 2 false`, `$D settings-set 3 big`, `$D settings-save`. `still_open` is false, the `.vars.json` has `"VAR_N": 99`, `"VAR_FLAG": false`, and within 3 s the bar reads `BETA 99` and BETA's menu starts with `Vars: world "quoted" false big`.
-- **No settings, no entry.** GAMMA's menu has no `Plugin Settings…`, and `up 4` from the bottom is still Refresh on every fixture.
+- **Settings window.** Delete `2-beta.30s.py.vars.json` if present. Run `$D click 1`, `$D menu-key up 6`, `$D menu-key enter`. `$D settings` lists `22`, `hello`, `true`, `normal`. Run `$D settings-set 0 99`, `$D settings-set 1 'world "quoted"'`, `$D settings-set 2 false`, `$D settings-set 3 big`, `$D settings-save`. `still_open` is false, the `.vars.json` has `"VAR_N": 99`, `"VAR_FLAG": false`, and within 3 s the bar reads `BETA 99` and BETA's menu starts with `Vars: world "quoted" false big`.
+- **No settings, no entry.** GAMMA's menu has no `Plugin Settings…`, and `up 5` from the bottom is Refresh on every fixture.
 
 ## Gotchas
 

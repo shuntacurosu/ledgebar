@@ -25,7 +25,7 @@ Preconditions:
 - **Alternate.** Run `$D click 0`, `$D alt down` (the first item reads `Write alt marker` in `$D shot alt`), `$D menu-key down 1`, `$D menu-key enter`, `$D alt up`. Within 2 s, `$D collect alt.txt` succeeds and `marker.txt` was not written. `$D alt up` before any failure handling; `cleanup` also releases Alt.
 - **Disabled item and submenu.** Run `$D click 1` and `$D shot beta-menu`. The image shows `Submenu` with an arrow and `Disabled item` in gray. Close with `$D menu-key esc`.
 - **Emoji names.** In `$D shot beta-menu` (BETA's menu), `Emoji ⚡ item` shows the emoji and `Literal :zap: item` keeps the text.
-- **Refresh.** Run `$D collect runs.txt` and note `content`. Run `$D click 2`, `$D menu-key up 4` (from the bottom: Quit, Start at Login, Open Plugin Folder, Refresh), `$D menu-key enter`. Within 2 s, `$D collect runs.txt` returns one more than before.
+- **Refresh.** Run `$D collect runs.txt` and note `content`. Run `$D click 2`, `$D menu-key up 5` (from the bottom: Quit, Start at Login, Browse Plugins…, Open Plugin Folder, Refresh), `$D menu-key enter`. Within 2 s, `$D collect runs.txt` returns one more than before.
 
 ## Gotchas
 
