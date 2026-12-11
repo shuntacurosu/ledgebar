@@ -42,8 +42,11 @@ fn embed_resources() {
     parts.resize(4, 0);
     let commas = parts.iter().map(u16::to_string).collect::<Vec<_>>().join(",");
     let icon = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets").join("ledgebar.ico");
+    // Common Controls 6 gives the settings window themed controls (and DarkMode_* themes)
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets").join("ledgebar.manifest");
     let rc = format!(
         r#"1 ICON "{icon}"
+1 24 "{manifest}"
 1 VERSIONINFO
 FILEVERSION {commas}
 PRODUCTVERSION {commas}
@@ -71,9 +74,11 @@ BEGIN
 END
 "#,
         icon = icon.display().to_string().replace('\\', "\\\\"),
+        manifest = manifest.display().to_string().replace('\\', "\\\\"),
     );
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("ledgebar.rc");
     std::fs::write(&out, rc).unwrap();
     embed_resource::compile(&out, embed_resource::NONE).manifest_required().unwrap();
     println!("cargo:rerun-if-changed=assets/ledgebar.ico");
+    println!("cargo:rerun-if-changed=assets/ledgebar.manifest");
 }

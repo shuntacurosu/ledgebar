@@ -16,6 +16,7 @@ use windows::core::*;
 pub enum Action {
     Plugin(Vec<(String, String)>),
     Refresh,
+    Settings,
     OpenFolder,
     ToggleAutostart,
     Quit,

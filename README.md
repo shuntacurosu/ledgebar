@@ -33,7 +33,7 @@ Windows users have asked for it [since 2021](https://github.com/matryer/xbar/iss
 - **Your xbar plugins, unchanged.** Bash, Python, Node, Ruby, plus PowerShell and batch files.
 - **Menus that feel native.** These are real Win32 menus, drawn to match Windows 11 in dark or light mode, with color emoji and colored items. As on a Mac menu bar, you can slide the mouse from one item to the next to switch menus.
 - **Nothing gets hacked into Explorer.** There is no DLL injection and no taskbar patching. Ledgebar is a separate window that stays above the taskbar.
-- **One tiny exe.** It's written in Rust, about 580 KB, and needs no runtime. Text is drawn with DirectWrite, so color emoji work.
+- **One tiny exe.** It's written in Rust, about 610 KB, and needs no runtime. Text is drawn with DirectWrite, so color emoji work.
 
 ## 🙏 Standing on the shoulders of xbar
 
@@ -55,7 +55,7 @@ Two example plugins appear next to the clock: today's Claude Code token usage an
 
 To uninstall, use **Settings → Apps**. It removes Ledgebar, its Start Menu shortcut and the Start at Login entry. Your plugins in `%APPDATA%\Ledgebar\plugins` are kept.
 
-Prefer no installer? [`ledgebar.exe`](../../releases/latest/download/ledgebar.exe) (about 580 KB) runs on its own too. On its first run it adds a Start Menu shortcut so you can find it again; delete the shortcut if you don't want it, and Ledgebar won't recreate it.
+Prefer no installer? [`ledgebar.exe`](../../releases/latest/download/ledgebar.exe) (about 610 KB) runs on its own too. On its first run it adds a Start Menu shortcut so you can find it again; delete the shortcut if you don't want it, and Ledgebar won't recreate it.
 
 Release files are built by GitHub Actions from this repository. See the [code signing policy](#code-signing-policy).
 
@@ -86,13 +86,11 @@ Two things many plugins expect, and how to get them on Windows:
 - Python plugins often use `requests`: `pip install requests`.
 - Shell plugins often use `jq`: `winget install jqlang.jq`.
 
-Some plugins have settings, declared as `<xbar.var>` lines (an API key, a currency). Ledgebar passes their defaults to the plugin. To change one, put a JSON file next to the plugin, named like xbar names it: for `prices.5m.sh`, `prices.5m.sh.vars.json` with
+Some plugins have settings, declared as `<xbar.var>` lines (an API key, a currency). Choose **Plugin Settings…** in that plugin's menu to change them: text boxes, checkboxes and dropdowns, as the plugin declares. Saving writes the same file xbar uses, next to the plugin (for `prices.5m.sh`, `prices.5m.sh.vars.json`), and runs the plugin again. You can also edit that file by hand:
 
 ```json
 { "VAR_CURRENCY": "EUR" }
 ```
-
-There is no settings window yet.
 
 > Ledgebar doesn't bundle plugins from xbar-plugins. Each one belongs to its author, so please get them from the source.
 
@@ -139,11 +137,11 @@ You only need an interpreter for the plugins that use it. Ledgebar itself needs 
 | Multi-line titles, cycled | ANSI background colors |
 | Color emoji on the taskbar and in menus (DirectWrite) | |
 | `---` menu, `--` submenus, separators | |
-| `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | `<xbar.var>` settings UI |
+| `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | |
 | `alternate=true` (hold **Alt**, the Mac's Option, while a menu is open) | |
 | `color` (taskbar and menu text), `length`, `trim`, `disabled` | Plugin browser / installer |
 | `XBARDarkMode` / `BitBarDarkMode` env vars | |
-| `<xbar.var>` defaults and `.vars.json` values | |
+| `<xbar.var>` settings window, defaults and `.vars.json` values | |
 | `image=` / `templateImage=` (PNG, JPEG, GIF) on the taskbar and in menus | |
 | `:emoji:` shortcodes (xbar's table), `emojize=false` | |
 | ANSI colors (16, 256 and 24-bit), bold, italic, underline, strikethrough; `ansi=false` | |
@@ -169,7 +167,7 @@ Ledgebar puts a bar on every taskbar if you have several monitors, and follows a
 - [x] Multiple monitors and auto-hide taskbars
 - [x] `image=` support
 - [ ] Code signing
-- [ ] `<xbar.var>` settings UI
+- [x] `<xbar.var>` settings window
 - [ ] Browse and install plugins from xbar-plugins
 
 ## FAQ

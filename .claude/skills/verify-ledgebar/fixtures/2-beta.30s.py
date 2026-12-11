@@ -1,4 +1,7 @@
 # <xbar.var>number(VAR_N=22): The number shown after BETA.</xbar.var>
+# <xbar.var>string(VAR_WORD="hello"): A word for the Vars line.</xbar.var>
+# <xbar.var>boolean(VAR_FLAG=true): A flag for the Vars line.</xbar.var>
+# <xbar.var>select(VAR_SIZE="normal"): A size for the Vars line. [small, normal, big]</xbar.var>
 import os
 
 ORANGE_CIRCLE_32PX_144DPI = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAABYlAAAWJQFJUiTwAAAAZUlEQVR42u3XQQoAIAhEUe9Pd7YDRFKZOtEErf9blYq8drSJWrckGoo5jbsR3rALcju+hYiKLyNKAdFxE5EVnyL+BmTHBwQBBBBQDuBLCAEo/445EcEMpRBjOcRiArOaQSynkacDjnMaYqWFiCsAAAAASUVORK5CYII="
@@ -6,6 +9,7 @@ BLACK_TRIANGLE_32PX_144DPI = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACX
 
 print(f"BETA {os.environ['VAR_N']} | font=Menlo size=18")
 print("---")
+print(f"Vars: {os.environ.get('VAR_WORD')} {os.environ.get('VAR_FLAG')} {os.environ.get('VAR_SIZE')}")
 print("Submenu")
 print("--Child one")
 print("--Child two")

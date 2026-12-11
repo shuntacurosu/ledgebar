@@ -18,6 +18,7 @@ mod menu_draw;
 mod parse;
 mod plugin;
 mod render;
+mod settings;
 mod shortcut;
 mod vars;
 
@@ -600,6 +601,10 @@ impl App {
             let secs = r.at.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
             m.add(root, &format!("Updated {}", local_hms(secs)), None, true);
         }
+        let has_settings = !vars::declared(&std::fs::read_to_string(&e.plugin.path).unwrap_or_default()).is_empty();
+        if has_settings {
+            m.add(root, "Plugin Settings…", Some(Action::Settings), false);
+        }
         m.add(root, "Refresh", Some(Action::Refresh), false);
         m.add(root, "Open Plugin Folder", Some(Action::OpenFolder), false);
         m.separator(root);
@@ -614,6 +619,19 @@ impl App {
                 if let Some(e) = self.entries.get(key) {
                     e.plugin.refresh();
                 }
+            }
+            Action::Settings => {
+                let Some(e) = self.entries.get(key) else { return };
+                let scale = self.bars.first().map_or(1.0, Bar::scale);
+                let key = key.to_string();
+                let refresh = move || {
+                    with_app(|app| {
+                        if let Some(e) = app.entries.get(&key) {
+                            e.plugin.refresh();
+                        }
+                    });
+                };
+                settings::open(&e.plugin.path, self.dark, scale, Box::new(refresh));
             }
             Action::OpenFolder => open_path(&self.dir),
             Action::ToggleAutostart => autostart::set_for_this_exe(!autostart::enabled_for_this_exe()),
@@ -848,6 +866,9 @@ fn main() -> Result<()> {
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            if settings::take_dialog_message(&msg) {
+                continue;
+            }
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }

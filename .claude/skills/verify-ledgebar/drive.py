@@ -12,6 +12,9 @@
     python .claude/skills/verify-ledgebar/drive.py shot <name> [taskbar index]
     python .claude/skills/verify-ledgebar/drive.py bars
     python .claude/skills/verify-ledgebar/drive.py alt <down|up>   # hold or release Alt (the Mac's Option)
+    python .claude/skills/verify-ledgebar/drive.py settings                  # fields of the open settings window
+    python .claude/skills/verify-ledgebar/drive.py settings-set <i> <value>  # fill field i (text, true/false, option)
+    python .claude/skills/verify-ledgebar/drive.py settings-save
     python .claude/skills/verify-ledgebar/drive.py autohide   # turns taskbar auto-hide on, then restores it
     python .claude/skills/verify-ledgebar/drive.py collect <file in the plugin folder>
     python .claude/skills/verify-ledgebar/drive.py cleanup
@@ -147,6 +150,38 @@ def cmd_autohide():
     expect = {"hidden": False, "revealed": True, "held on the bar": True, "hidden again": False}
     ok = all(s["bar"]["visible"] == expect[s["step"]] for s in steps) and appbar(4) == original
     out(ok=ok, restored_state=appbar(4), steps=steps)
+
+
+WM_SETTEXT, WM_GETTEXT, WM_COMMAND, BM_GETCHECK, BM_SETCHECK, CB_SELECTSTRING, CB_GETCURSEL = 0x0C, 0x0D, 0x111, 0xF0, 0xF1, 0x14D, 0x147
+u.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+u.SendMessageW.restype = w.LPARAM
+
+
+def settings_window():
+    h = u.FindWindowW("LedgebarSettings", None)
+    if not h:
+        fail("no settings window is open")
+    return h
+
+
+def settings_fields(h):
+    """Value controls in tab order: Edit, checkbox Button, ComboBox (labels and Save/Cancel left out)."""
+    found = []
+    proc = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+
+    def each(c, _):
+        cls = ctypes.create_unicode_buffer(32)
+        u.GetClassNameW(c, cls, 32)
+        if u.GetDlgCtrlID(c) >= 100:
+            text = ctypes.create_unicode_buffer(256)
+            u.SendMessageW(c, WM_GETTEXT, 256, ctypes.cast(text, ctypes.c_void_p).value)
+            value = {"Edit": text.value, "Button": u.SendMessageW(c, BM_GETCHECK, 0, 0) == 1,
+                     "ComboBox": text.value}.get(cls.value)
+            found.append({"hwnd": c, "class": cls.value, "value": value})
+        return True
+
+    u.EnumChildWindows(h, proc(each), 0)
+    return found
 
 
 def cmd_bars():
@@ -326,6 +361,7 @@ def cmd_cleanup():
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     c, args = sys.argv[1], sys.argv[2:]
@@ -366,6 +402,26 @@ def main():
         cmd_shot(args[0], int(args[1]) if len(args) > 1 else 0)
     elif c == "bars":
         cmd_bars()
+    elif c == "settings":
+        h = settings_window()
+        title = ctypes.create_unicode_buffer(256)
+        u.GetWindowTextW(h, title, 256)
+        out(ok=True, title=title.value, fields=[{k: v for k, v in f.items() if k != "hwnd"} for f in settings_fields(h)])
+    elif c == "settings-set":
+        f = settings_fields(settings_window())[int(args[0])]
+        value = args[1]
+        buf = ctypes.create_unicode_buffer(value)  # kept alive across the call; a temporary pointer was freed early
+        if f["class"] == "Edit":
+            u.SendMessageW(f["hwnd"], WM_SETTEXT, 0, ctypes.addressof(buf))
+        elif f["class"] == "Button":
+            u.SendMessageW(f["hwnd"], BM_SETCHECK, 1 if value == "true" else 0, 0)
+        else:
+            u.SendMessageW(f["hwnd"], CB_SELECTSTRING, -1 & 0xFFFFFFFF, ctypes.addressof(buf))
+        out(ok=True, field=int(args[0]), set=value)
+    elif c == "settings-save":
+        u.SendMessageW(settings_window(), WM_COMMAND, 1, 0)
+        time.sleep(0.4)
+        out(ok=True, still_open=bool(u.FindWindowW("LedgebarSettings", None)))
     elif c == "alt":
         u.keybd_event(0x12, 0, 0 if args[0] == "down" else 2, 0)
         time.sleep(0.4)

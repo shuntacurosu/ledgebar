@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Declared {
     pub kind: String,
     pub name: String,
@@ -72,9 +72,73 @@ pub fn env_for(plugin: &Path) -> Vec<(String, String)> {
     vars
 }
 
+/// What the settings window shows: each declared variable with its value in `.vars.json`, else its
+/// default, else empty.
+pub fn current(plugin: &Path) -> Vec<(Declared, String)> {
+    let source = std::fs::read_to_string(plugin).unwrap_or_default();
+    let saved = std::fs::read_to_string(json_path(plugin)).ok().and_then(|t| parse_flat_object(&t)).unwrap_or_default();
+    declared(&source)
+        .into_iter()
+        .map(|d| {
+            let value = saved.iter().find(|(k, _)| *k == d.name).map(|(_, v)| v.clone());
+            let value = value.or_else(|| d.default.clone()).unwrap_or_default();
+            (d, value)
+        })
+        .collect()
+}
+
+fn json_string(s: &str) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn json_value(d: &Declared, value: &str) -> String {
+    match d.kind.as_str() {
+        "boolean" if value == "true" || value == "false" => value.to_string(),
+        "number" if value.trim().parse::<f64>().is_ok_and(f64::is_finite) => value.trim().to_string(),
+        _ => json_string(value),
+    }
+}
+
+/// Writes the values as xbar's settings do, typed by declaration, keeping any other keys the file has.
+pub fn save(plugin: &Path, values: &[(Declared, String)]) -> std::io::Result<()> {
+    let path = json_path(plugin);
+    let others = std::fs::read_to_string(&path).ok().and_then(|t| entries(&t)).unwrap_or_default();
+    let mut lines: Vec<String> = values.iter().map(|(d, v)| format!("  {}: {}", json_string(&d.name), json_value(d, v))).collect();
+    lines.extend(
+        others
+            .into_iter()
+            .filter(|e| !values.iter().any(|(d, _)| d.name == e.key))
+            .map(|e| format!("  {}: {}", json_string(&e.key), e.raw)),
+    );
+    std::fs::write(path, format!("{{\n{}\n}}\n", lines.join(",\n")))
+}
+
 /// `{"A": "x", "B": 2, "C": true}` with string, number, boolean and null values, rendered as xbar
 /// renders them into the environment (Go `%v`). Nested values make the whole file invalid.
 pub fn parse_flat_object(text: &str) -> Option<Vec<(String, String)>> {
+    entries(text).map(|v| v.into_iter().map(|e| (e.key, e.rendered)).collect())
+}
+
+struct Entry {
+    key: String,
+    rendered: String,
+    raw: String,
+}
+
+fn entries(text: &str) -> Option<Vec<Entry>> {
     let mut p = Json { s: text.as_bytes(), i: 0 };
     p.ws();
     p.eat(b'{')?;
@@ -89,14 +153,16 @@ pub fn parse_flat_object(text: &str) -> Option<Vec<(String, String)>> {
         p.ws();
         p.eat(b':')?;
         p.ws();
-        let value = match p.peek()? {
+        let start = p.i;
+        let rendered = match p.peek()? {
             b'"' => p.string()?,
             b't' => p.word("true")?,
             b'f' => p.word("false")?,
             b'n' => p.word("null").map(|_| "<nil>".to_string())?,
             _ => p.number()?,
         };
-        out.push((key, value));
+        let raw = String::from_utf8_lossy(&p.s[start..p.i]).into_owned();
+        out.push(Entry { key, rendered, raw });
         p.ws();
         match p.next()? {
             b',' => continue,
@@ -229,6 +295,38 @@ mod tests {
             env_for(&plugin),
             vec![("VAR_N".into(), "99".into()), ("VAR_KEEP".into(), "k".into()), ("VAR_TOKEN".into(), "secret".into())]
         );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn saving_types_values_by_declaration_and_keeps_other_keys() {
+        let dir = std::env::temp_dir().join(format!("ledgebar-vars-save-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let plugin = dir.join("p.5m.sh");
+        std::fs::write(
+            &plugin,
+            "# <xbar.var>number(VAR_N=22): n</xbar.var>\n# <xbar.var>boolean(VAR_B=true): b</xbar.var>\n\
+             # <xbar.var>string(VAR_S=\"x\"): s</xbar.var>\n# <xbar.var>select(VAR_C=\"a\"): c [a, b]</xbar.var>\n",
+        )
+        .unwrap();
+        std::fs::write(json_path(&plugin), r#"{"VAR_N": 5, "EXTRA": 3.5}"#).unwrap();
+        let mut values = current(&plugin);
+        assert_eq!(values.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["5", "true", "x", "a"]);
+        values[0].1 = "7".into();
+        values[1].1 = "false".into();
+        values[2].1 = "say \"hi\"\\n".into();
+        values[3].1 = "b".into();
+        save(&plugin, &values).unwrap();
+        let text = std::fs::read_to_string(json_path(&plugin)).unwrap();
+        assert!(text.contains(r#""VAR_N": 7"#) && text.contains(r#""VAR_B": false"#), "{text}");
+        assert!(text.contains(r#""EXTRA": 3.5"#), "{text}");
+        let env = env_for(&plugin);
+        let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
+        assert_eq!(get("VAR_S").as_deref(), Some("say \"hi\"\\n"));
+        assert_eq!(get("VAR_C").as_deref(), Some("b"));
+        values[0].1 = "not a number".into();
+        save(&plugin, &values).unwrap();
+        assert_eq!(current(&plugin)[0].1, "not a number");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
