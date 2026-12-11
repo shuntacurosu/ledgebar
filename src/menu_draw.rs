@@ -82,6 +82,7 @@ pub struct Row {
     pub image: Option<Image>,
     pub family: Option<String>,
     pub size_pt: Option<f32>,
+    pub styles: Vec<crate::ansi::Style>,
     pub submenu: bool,
     pub disabled: bool,
     /// xbar's `alternate=true`: shown instead while Alt (the Mac's Option) is held.
@@ -183,7 +184,9 @@ impl Painter {
 
     fn layout(&self, row: &Row, w: f32, h: f32) -> Result<IDWriteTextLayout> {
         let wide: Vec<u16> = row.text.encode_utf16().collect();
-        unsafe { self.dw.CreateTextLayout(&wide, &self.format(row)?, w, h) }
+        let layout = unsafe { self.dw.CreateTextLayout(&wide, &self.format(row)?, w, h)? };
+        render::apply_shape(&layout, &row.styles);
+        Ok(layout)
     }
 
     fn text_size(&self, row: &Row) -> (f32, f32) {
@@ -281,6 +284,9 @@ impl Painter {
             }
             let text_left = self.px(TEXT_LEFT_PX_AT_96DPI);
             let layout = self.layout(row, (w - text_left).max(1.0), h)?;
+            if !disabled {
+                render::apply_colors(&layout, &self.rt, &row.styles);
+            }
             self.rt.DrawTextLayout(Vector2 { x: text_left, y: 0.0 }, &layout, &brush, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
             self.rt.EndDraw(None, None)?;
             if row.submenu {

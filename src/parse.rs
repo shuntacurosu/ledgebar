@@ -1,11 +1,14 @@
 //! 書式: https://github.com/matryer/xbar-plugins/blob/main/CONTRIBUTING.md
 
+use crate::ansi;
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Item {
     pub text: String,
     pub params: Vec<(String, String)>,
     pub separator: bool,
     pub children: Vec<Item>,
+    pub styles: Vec<ansi::Style>,
 }
 
 impl Item {
@@ -109,9 +112,14 @@ pub fn parse_line(raw: &str) -> Line {
     if item.param("emojize") != Some("false") {
         item.text = crate::emoji::emojize(&item.text);
     }
+    if item.param("ansi") != Some("false") && item.text.contains('\u{1b}') {
+        (item.text, item.styles) = ansi::parse(&item.text);
+    }
     if let Some(n) = item.param("length").and_then(|v| v.parse::<usize>().ok()) {
         if item.text.chars().count() > n && n > 0 {
-            item.text = item.text.chars().take(n - 1).collect::<String>() + "…";
+            let kept: String = item.text.chars().take(n - 1).collect();
+            ansi::clip(&mut item.styles, kept.encode_utf16().count() as u32);
+            item.text = kept + "…";
         }
     }
     Line { depth, item }
@@ -204,6 +212,16 @@ mod tests {
         assert_eq!(parse_line(":zap: on").item.text, "⚡️ on");
         assert_eq!(parse_line(":zap: on | emojize=false").item.text, ":zap: on");
         assert_eq!(parse_line(":pizza: slice | length=3").item.text, "🍕 …");
+    }
+
+    #[test]
+    fn ansi_escapes_become_styles_unless_disabled_and_survive_length() {
+        let i = parse_line("\u{1b}[31mred\u{1b}[0m and more | length=6").item;
+        assert_eq!(i.text, "red a…");
+        assert_eq!((i.styles[0].start, i.styles[0].len), (0, 3));
+        let raw = parse_line("\u{1b}[31mred | ansi=false").item;
+        assert_eq!(raw.text, "\u{1b}[31mred");
+        assert!(raw.styles.is_empty());
     }
 
     #[test]

@@ -11,6 +11,7 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
+use crate::ansi::Style;
 use crate::image::Image;
 use std::collections::HashMap;
 
@@ -25,10 +26,47 @@ const HOVER_INSET_Y_PX_AT_96DPI: f32 = 4.0;
 const HOVER_RADIUS_PX_AT_96DPI: f32 = 4.0;
 const IMAGE_GAP_PX_AT_96DPI: f32 = 4.0;
 
+/// Everything that shapes text: `font=`, `size=` and ANSI styles.
 #[derive(Clone, Copy, Default)]
 pub struct Font<'a> {
     pub family: Option<&'a str>,
     pub size_pt: Option<f32>,
+    pub styles: &'a [Style],
+}
+
+fn range(s: &Style) -> DWRITE_TEXT_RANGE {
+    DWRITE_TEXT_RANGE { startPosition: s.start, length: s.len }
+}
+
+/// Weight, slant and lines change the width, so they go on every layout, measured or drawn.
+pub fn apply_shape(layout: &IDWriteTextLayout, styles: &[Style]) {
+    for s in styles {
+        unsafe {
+            if s.bold {
+                let _ = layout.SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, range(s));
+            }
+            if s.italic {
+                let _ = layout.SetFontStyle(DWRITE_FONT_STYLE_ITALIC, range(s));
+            }
+            if s.underline {
+                let _ = layout.SetUnderline(true, range(s));
+            }
+            if s.strike {
+                let _ = layout.SetStrikethrough(true, range(s));
+            }
+        }
+    }
+}
+
+pub fn apply_colors(layout: &IDWriteTextLayout, rt: &ID2D1RenderTarget, styles: &[Style]) {
+    for s in styles {
+        let Some((r, g, b)) = s.fg else { continue };
+        unsafe {
+            if let Ok(brush) = rt.CreateSolidColorBrush(&rgba(r, g, b, 1.0), None) {
+                let _ = layout.SetDrawingEffect(&brush, range(s));
+            }
+        }
+    }
 }
 
 pub fn size_ratio(size_pt: Option<f32>) -> f32 {
@@ -134,7 +172,9 @@ impl Renderer {
     fn layout(&mut self, text: &str, font: Font, w: f32, h: f32, scale: f32) -> Result<IDWriteTextLayout> {
         let f = self.format(font, scale)?;
         let wide: Vec<u16> = text.encode_utf16().collect();
-        unsafe { self.dw.CreateTextLayout(&wide, &f, w, h) }
+        let layout = unsafe { self.dw.CreateTextLayout(&wide, &f, w, h)? };
+        apply_shape(&layout, font.styles);
+        Ok(layout)
     }
 
     pub fn measure_px(&mut self, text: &str, font: Font, scale: f32) -> f32 {
@@ -241,6 +281,7 @@ impl Renderer {
                     text_x1 = text_x0 + text_px;
                 }
                 let layout = self.layout(c.text, c.font, text_x1 - text_x0, h as f32, scale)?;
+                apply_colors(&layout, &rt, c.font.styles);
                 let brush = rt.CreateSolidColorBrush(&rgba(c.color.0, c.color.1, c.color.2, 1.0), None)?;
                 rt.DrawTextLayout(
                     windows_numerics::Vector2 { x: text_x0, y: 0.0 },

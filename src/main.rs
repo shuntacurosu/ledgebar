@@ -6,6 +6,7 @@
 // match の腕に未 import の定数名を書くと、何にでも一致する変数束縛になって以降の腕が全部死ぬ。
 #![deny(unreachable_patterns, non_snake_case)]
 
+mod ansi;
 mod autostart;
 mod bar;
 mod emoji;
@@ -67,11 +68,12 @@ struct Label {
     image: Option<(String, image::Kind)>,
     family: Option<String>,
     size_pt: Option<f32>,
+    styles: Vec<ansi::Style>,
 }
 
 impl Label {
     fn font(&self) -> Font<'_> {
-        Font { family: self.family.as_deref(), size_pt: self.size_pt }
+        Font { family: self.family.as_deref(), size_pt: self.size_pt, styles: &self.styles }
     }
 }
 
@@ -422,6 +424,7 @@ impl App {
                 image: None,
                 family: None,
                 size_pt: None,
+                styles: vec![],
             });
         }
         let h = &r.output.header[self.cycle % r.output.header.len()];
@@ -434,6 +437,7 @@ impl App {
             image,
             family: h.param("font").map(String::from),
             size_pt: h.size_pt(),
+            styles: h.styles.clone(),
         })
     }
 

@@ -10,6 +10,7 @@ Clicking an item opens its menu (a native Win32 menu whose items Ledgebar draws 
 - `menu-live` the bar keeps updating while a menu is open.
 - `menu-look` items match the native Windows 11 dark menu: 22 px rows at 100 %, rounded hover, gray disabled text, separators, a check mark for Start at Login, a chevron on submenus. Light mode uses its own palette.
 - `menu-color` `color=` colors a menu item's text, and emoji render in color.
+- `menu-ansi` ANSI escapes color and style text on the bar and in menus: 16 colors from Windows Terminal's default scheme, 256 and 24-bit colors, bold, italic, underline, strikethrough. Backgrounds are ignored. `ansi=false` keeps the escapes as text.
 - `menu-font` `font=` and `size=` work on menu items with the bar's rules (size relative to 14 pt, 0.5 to 1.5 times; Mac-only monospace fonts become Consolas). A taller line makes its row taller.
 
 ## How to get to it (user POV)
@@ -26,6 +27,7 @@ Preconditions:
 - **Slide.** Run `$D slide 1`. `menus` has one entry whose `left` moved to near item 1's `x0`. Then run `$D shot slide`.
 - **Close.** Run `$D menu-key esc`. `menus` is empty.
 - **Look.** Run `$D click 1`, move the mouse over `Red item`, and `$D shot menu-look`. `Emoji ⚡ item` has a color emoji, `Red item` is red with a rounded hover behind it, `Disabled item` and `Updated ...` are gray, `Submenu` has one chevron. Close with `$D menu-key esc`.
+- **ANSI.** In the same shot, `ANSI red bold green under orange` shows red, bold green, underlined and orange words. On the bar, `GAMMA` in `GAMMA two` is cyan (`$D shot` after the header cycles).
 - **Font and size.** In the same shot, `Mono big item` (`font=Menlo size=18`) is in Consolas and larger, and `Small item` (`size=9`) is smaller. Neither overlaps its neighbors.
 - **Light mode.** Launch with `LEDGEBAR_THEME=light` set. The bar text is dark, so `items` finds nothing; click the bar by coordinates from a dark-mode `items` run instead. The menu has a light background and dark text.
 - **Live while open.** Run `$D click 1`, wait 6 s, then `$D shot live`. Item 2 reads the other `GAMMA` line from the one before. Close with `$D menu-key esc`.

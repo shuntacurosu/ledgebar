@@ -152,6 +152,7 @@ impl Menu {
             image: image::of(&it.params).and_then(|(b64, kind)| images(b64, &kind)),
             family: it.param("font").map(String::from),
             size_pt: it.size_pt(),
+            styles: it.styles.clone(),
             submenu: !it.children.is_empty(),
             disabled: it.param("disabled") == Some("true"),
             ..Default::default()

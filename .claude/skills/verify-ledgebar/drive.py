@@ -261,10 +261,14 @@ def cmd_launch():
     proc = subprocess.Popen([str(EXE)], env={**os.environ, "LEDGEBAR_PLUGINS": str(PLUGINS)})
     RUN.write_text(json.dumps({"pid": proc.pid, "exe": str(EXE), "evidence": str(evidence),
                                "cursor": [p.x, p.y]}), encoding="utf-8")
-    deadline = time.time() + 20
+    # A bar still filling in can also show 3 runs of bright pixels (ALPHA's circle and text split
+    # before BETA arrives), so wait until the same 3 items hold still for 3 polls.
+    deadline, seen = time.time() + 20, []
     while time.time() < deadline:
-        if len(items()) >= EXPECTED_ITEMS:
-            out(ok=True, pid=proc.pid, plugins=str(PLUGINS), evidence=str(evidence), items=items())
+        now = items()
+        seen = (seen + [[i["x0"] for i in now]])[-3:]
+        if len(now) == EXPECTED_ITEMS and len(seen) == 3 and seen[0] == seen[1] == seen[2]:
+            out(ok=True, pid=proc.pid, plugins=str(PLUGINS), evidence=str(evidence), items=now)
             return
         time.sleep(0.5)
     fail("Ledgebar did not show the fixture items within 20 s", pid=proc.pid, items=items())
