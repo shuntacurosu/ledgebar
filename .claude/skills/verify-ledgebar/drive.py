@@ -11,6 +11,7 @@
     python .claude/skills/verify-ledgebar/drive.py menu-key <down|up|enter|esc> [count]
     python .claude/skills/verify-ledgebar/drive.py shot <name> [taskbar index]
     python .claude/skills/verify-ledgebar/drive.py bars
+    python .claude/skills/verify-ledgebar/drive.py alt <down|up>   # hold or release Alt (the Mac's Option)
     python .claude/skills/verify-ledgebar/drive.py autohide   # turns taskbar auto-hide on, then restores it
     python .claude/skills/verify-ledgebar/drive.py collect <file in the plugin folder>
     python .claude/skills/verify-ledgebar/drive.py cleanup
@@ -306,6 +307,7 @@ def cmd_shot(name, taskbar_index=0):
 
 
 def cmd_cleanup():
+    u.keybd_event(0x12, 0, 2, 0)
     if not RUN.exists():
         out(ok=True, note="nothing to clean")
         return
@@ -360,6 +362,10 @@ def main():
         cmd_shot(args[0], int(args[1]) if len(args) > 1 else 0)
     elif c == "bars":
         cmd_bars()
+    elif c == "alt":
+        u.keybd_event(0x12, 0, 0 if args[0] == "down" else 2, 0)
+        time.sleep(0.4)
+        out(ok=True, alt=args[0], menus=visible_menus())
     elif c == "autohide":
         cmd_autohide()
     elif c == "collect":

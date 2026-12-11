@@ -5,6 +5,7 @@ Menu items from a plugin can run a command (`bash=` with `paramN`), open a link 
 ## Sub-features
 
 - `action-bash` choosing an item with `bash=` runs that script with its parameters in the plugin folder.
+- `action-alternate` an `alternate=true` line replaces the item before it while Alt (the Mac's Option) is held, and choosing it runs the alternate's action. Alt doesn't close the menu. ALPHA's `Write alt marker` writes `alt.txt`.
 - `action-disabled` a `disabled=true` item is grayed out and can't be chosen.
 - `action-submenu` `--` lines form a submenu.
 - `menu-emoji` `:zap:` style names become emoji from xbar's table (`data/emoji-shortcodes.txt`), unless the line has `emojize=false`. The same applies to the bar text. Emoji render in color.
@@ -21,6 +22,7 @@ Preconditions:
 - Baseline. `marker.txt` does not exist in the plugin folder.
 
 - **Run a bash= action.** Run `$D click 0`, `$D menu-key down 1`, `$D menu-key enter`. `menus` is empty after `enter`. Within 2 s, `$D collect marker.txt` returns `content` starting with `marked`.
+- **Alternate.** Run `$D click 0`, `$D alt down` (the first item reads `Write alt marker` in `$D shot alt`), `$D menu-key down 1`, `$D menu-key enter`, `$D alt up`. Within 2 s, `$D collect alt.txt` succeeds and `marker.txt` was not written. `$D alt up` before any failure handling; `cleanup` also releases Alt.
 - **Disabled item and submenu.** Run `$D click 1` and `$D shot beta-menu`. The image shows `Submenu` with an arrow and `Disabled item` in gray. Close with `$D menu-key esc`.
 - **Emoji names.** In `$D shot beta-menu` (BETA's menu), `Emoji ⚡ item` shows the emoji and `Literal :zap: item` keeps the text.
 - **Refresh.** Run `$D collect runs.txt` and note `content`. Run `$D click 2`, `$D menu-key up 4` (from the bottom: Quit, Start at Login, Open Plugin Folder, Refresh), `$D menu-key enter`. Within 2 s, `$D collect runs.txt` returns one more than before.

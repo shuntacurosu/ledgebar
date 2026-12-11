@@ -6,7 +6,7 @@
 
 use crate::image::Image;
 use crate::render;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Direct2D::Common::*;
@@ -16,6 +16,7 @@ use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::Controls::*;
 use windows::Win32::UI::HiDpi::SystemParametersInfoForDpi;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 use windows_numerics::Vector2;
@@ -82,6 +83,9 @@ pub struct Row {
     pub family: Option<String>,
     pub size_pt: Option<f32>,
     pub submenu: bool,
+    pub disabled: bool,
+    /// xbar's `alternate=true`: shown instead while Alt (the Mac's Option) is held.
+    pub alternate: Option<Box<Row>>,
 }
 
 struct Painter {
@@ -96,6 +100,16 @@ struct Painter {
 
 thread_local! {
     static PAINTER: RefCell<Option<Painter>> = const { RefCell::new(None) };
+    static ALT_HELD: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn alt_held() -> bool {
+    ALT_HELD.with(Cell::get)
+}
+
+/// Returns whether the state changed, so the caller knows to repaint the open menus.
+pub fn set_alt_held(held: bool) -> bool {
+    ALT_HELD.with(|a| a.replace(held) != held)
 }
 
 fn color(c: (u8, u8, u8), a: f32) -> D2D1_COLOR_F {
@@ -190,6 +204,12 @@ impl Painter {
         if row.separator {
             return (1, self.px(SEPARATOR_PX_AT_96DPI) as u32);
         }
+        let (w, h) = self.measure_one(row);
+        let (aw, ah) = row.alternate.as_deref().map_or((0, 0), |a| self.measure_one(a));
+        (w.max(aw), h.max(ah))
+    }
+
+    fn measure_one(&self, row: &Row) -> (u32, u32) {
         let (text_w, text_h) = self.text_size(row);
         let image_h = row.image.as_ref().map_or(0.0, |i| i.h as f32);
         let h = self.px(ROW_PX_AT_96DPI).max(text_h.max(image_h).ceil() + self.px(ROW_PAD_Y_PX_AT_96DPI));
@@ -197,12 +217,13 @@ impl Painter {
         (w as u32, h as u32)
     }
 
-    fn draw(&self, dis: &DRAWITEMSTRUCT, row: &Row) -> Result<()> {
+    fn draw(&self, dis: &DRAWITEMSTRUCT, item: &Row) -> Result<()> {
+        let row = item.alternate.as_deref().filter(|_| alt_held()).unwrap_or(item);
         let rc = dis.rcItem;
         let (w, h) = ((rc.right - rc.left) as f32, (rc.bottom - rc.top) as f32);
         let palette = self.style.palette();
         let selected = dis.itemState.0 & ODS_SELECTED.0 != 0;
-        let disabled = dis.itemState.0 & (ODS_DISABLED.0 | ODS_GRAYED.0) != 0;
+        let disabled = row.disabled;
         let checked = dis.itemState.0 & ODS_CHECKED.0 != 0;
         unsafe {
             self.rt.BindDC(dis.hDC, &rc)?;
@@ -272,6 +293,7 @@ impl Painter {
 }
 
 pub fn begin(style: Style, rows: Vec<Row>) {
+    set_alt_held(unsafe { GetAsyncKeyState(VK_MENU.0 as i32) } < 0);
     let painter = Painter::new(style, rows).ok();
     PAINTER.with(|p| *p.borrow_mut() = painter);
 }
