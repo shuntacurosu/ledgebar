@@ -1,7 +1,7 @@
 //! ANSI SGR escapes in plugin output (xbar's `ansi=true`, the default), split into plain text and
 //! styled ranges. Ranges count UTF-16 units because DirectWrite takes them that way.
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct Style {
     pub start: u32,
     pub len: u32,

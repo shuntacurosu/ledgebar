@@ -14,7 +14,10 @@ use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
-const TRAY_RECHECK: Duration = Duration::from_secs(3);
+/// A UI Automation search through the taskbar costs real CPU (0.6 % of a core when run every 3 s),
+/// and the clock's edge rarely moves, so a known taskbar is searched again only this often.
+const TRAY_RECHECK: Duration = Duration::from_secs(30);
+const NEW_TASKBAR_POLL: Duration = Duration::from_secs(1);
 /// Without a clock, keep clear of the Show desktop strip at the far right.
 const NO_TRAY_MARGIN_PX: i32 = 12;
 
@@ -72,16 +75,22 @@ impl TrayFinder {
                 let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             }
             let Ok((uia, cond)) = tray_button_query() else { return };
+            let mut checked: HashMap<isize, std::time::Instant> = HashMap::new();
             loop {
                 let taskbars = w.lock().map(|v| v.clone()).unwrap_or_default();
+                checked.retain(|k, _| taskbars.contains(k));
                 for tb in taskbars {
+                    if checked.get(&tb).is_some_and(|at| at.elapsed() < TRAY_RECHECK) {
+                        continue;
+                    }
+                    checked.insert(tb, std::time::Instant::now());
                     if let Some(x) = leftmost_tray_button(&uia, &cond, HWND(tb as *mut _)) {
                         if let Ok(mut m) = f.lock() {
                             m.insert(tb, x);
                         }
                     }
                 }
-                std::thread::sleep(TRAY_RECHECK);
+                std::thread::sleep(NEW_TASKBAR_POLL);
             }
         });
         Self { wanted, found }

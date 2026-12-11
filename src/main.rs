@@ -53,9 +53,11 @@ use windows::core::*;
 
 const WM_APP_RESULTS: u32 = WM_APP + 1;
 const TIMER_TICK: usize = 1;
-const TICK_MS: u32 = 250;
+const TICK_MS: u32 = 500;
 const CYCLE: Duration = Duration::from_secs(5);
 const RESCAN: Duration = Duration::from_secs(3);
+/// Other always-on-top windows can cover the bar; re-raising every tick cost CPU for nothing.
+const RAISE: Duration = Duration::from_secs(2);
 const MARGIN_PX: f32 = 8.0;
 const ERROR_COLOR: (u8, u8, u8) = (255, 138, 128);
 
@@ -100,6 +102,9 @@ struct Bar {
     origin: (i32, i32),
     height: i32,
     slots: Vec<Slot>,
+    /// What was last drawn; the tick re-renders twice a second, and redrawing the same frame cost
+    /// 2.7 % of a core with three taskbars.
+    drawn: Option<u64>,
 }
 
 impl Bar {
@@ -126,6 +131,7 @@ impl Bar {
     }
 
     fn hide(&mut self) {
+        self.drawn = None;
         if self.visible {
             unsafe {
                 let _ = ShowWindow(self.hwnd, SW_HIDE);
@@ -152,6 +158,7 @@ struct App {
     cycle: usize,
     next_cycle: Instant,
     next_scan: Instant,
+    next_raise: Instant,
 }
 
 thread_local! {
@@ -331,6 +338,7 @@ impl App {
                         origin: (0, 0),
                         height: 0,
                         slots: vec![],
+                        drawn: None,
                     });
                 }
             }
@@ -521,7 +529,23 @@ impl App {
                 },
             })
             .collect();
-        let _ = self.renderer.draw_and_place(b.hwnd, b.origin, (width, height), &cells, self.dark, scale);
+        let frame = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            for l in labels {
+                let image = l.image.as_ref().map(|(b64, kind)| (b64, matches!(kind, image::Kind::Template)));
+                (&l.key, &l.text, l.color, image, &l.family, l.size_pt.map(f32::to_bits), &l.styles).hash(&mut h);
+            }
+            spans.iter().for_each(|s| (s.x0.to_bits(), s.x1.to_bits()).hash(&mut h));
+            (b.origin, width, height, pressed, b.hover, self.dark, scale.to_bits()).hash(&mut h);
+            h.finish()
+        };
+        if b.visible && b.drawn == Some(frame) {
+            return;
+        }
+        if self.renderer.draw_and_place(b.hwnd, b.origin, (width, height), &cells, self.dark, scale).is_ok() {
+            b.drawn = Some(frame);
+        }
         if !b.visible {
             unsafe {
                 let _ = ShowWindow(b.hwnd, SW_SHOWNOACTIVATE);
@@ -546,7 +570,10 @@ impl App {
         self.drain();
         self.sync_bars();
         self.render();
-        self.keep_bars_on_top();
+        if Instant::now() >= self.next_raise {
+            self.next_raise = Instant::now() + RAISE;
+            self.keep_bars_on_top();
+        }
         if Instant::now() >= self.next_scan {
             self.next_scan = Instant::now() + RESCAN;
             self.scan();
@@ -878,6 +905,7 @@ fn main() -> Result<()> {
             cycle: 0,
             next_cycle: Instant::now() + CYCLE,
             next_scan: Instant::now() + RESCAN,
+            next_raise: Instant::now(),
         };
         APP.with(|a| *a.borrow_mut() = Some(app));
         with_app(|app| {

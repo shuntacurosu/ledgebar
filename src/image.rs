@@ -78,12 +78,18 @@ pub fn fit(pixels: (u32, u32), dpi: (f64, f64), scale: f32) -> (u32, u32) {
 #[derive(Default)]
 pub struct Cache {
     factory: Option<IWICImagingFactory>,
-    decoded: HashMap<(String, u32), Option<Rc<Image>>>,
+    decoded: HashMap<(u64, u32), Option<Rc<Image>>>,
 }
 
 impl Cache {
     pub fn get(&mut self, b64: &str, scale: f32) -> Option<Rc<Image>> {
-        let key = (b64.to_string(), scale.to_bits());
+        // Hashed rather than copied: images are kilobytes of base64, looked up on every tick
+        let key = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            b64.hash(&mut h);
+            (h.finish(), scale.to_bits())
+        };
         if let Some(hit) = self.decoded.get(&key) {
             return hit.clone();
         }

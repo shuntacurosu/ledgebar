@@ -25,6 +25,7 @@ pub const PAD_PX_AT_96DPI: f32 = 10.0;
 const HOVER_INSET_Y_PX_AT_96DPI: f32 = 4.0;
 const HOVER_RADIUS_PX_AT_96DPI: f32 = 4.0;
 const IMAGE_GAP_PX_AT_96DPI: f32 = 4.0;
+const MEASURE_CACHE_LIMIT: usize = 512;
 
 /// Everything that shapes text: `font=`, `size=` and ANSI styles.
 #[derive(Clone, Copy, Default)]
@@ -148,6 +149,7 @@ pub struct Renderer {
     d2d: ID2D1Factory,
     dw: IDWriteFactory,
     formats: HashMap<(String, u32), IDWriteTextFormat>,
+    measured: HashMap<u64, f32>,
 }
 
 fn rgba(r: u8, g: u8, b: u8, a: f32) -> D2D1_COLOR_F {
@@ -159,7 +161,7 @@ impl Renderer {
         unsafe {
             let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
             let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
-            Ok(Self { d2d, dw, formats: HashMap::new() })
+            Ok(Self { d2d, dw, formats: HashMap::new(), measured: HashMap::new() })
         }
     }
 
@@ -197,14 +199,28 @@ impl Renderer {
         Ok(layout)
     }
 
+    /// Cached: the bar re-measures every item on every tick, and laying text out is the costly part.
     pub fn measure_px(&mut self, text: &str, font: Font, scale: f32) -> f32 {
-        self.layout(text, font, 10_000.0, 100.0, scale)
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (text, font.family, font.size_pt.map(f32::to_bits), font.styles, scale.to_bits()).hash(&mut h);
+        let key = h.finish();
+        if let Some(&w) = self.measured.get(&key) {
+            return w;
+        }
+        let w = self
+            .layout(text, font, 10_000.0, 100.0, scale)
             .and_then(|l| unsafe {
                 let mut m = DWRITE_TEXT_METRICS::default();
                 l.GetMetrics(&mut m)?;
                 Ok(m.widthIncludingTrailingWhitespace)
             })
-            .unwrap_or(text.chars().count() as f32 * 7.0 * scale)
+            .unwrap_or(text.chars().count() as f32 * 7.0 * scale);
+        if self.measured.len() >= MEASURE_CACHE_LIMIT {
+            self.measured.clear();
+        }
+        self.measured.insert(key, w);
+        w
     }
 
     pub fn draw_and_place(
