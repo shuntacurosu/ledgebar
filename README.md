@@ -79,7 +79,12 @@ cargo build --release   # target\release\ledgebar.exe
 2. Drop the file into your plugin folder (**Open Plugin Folder** in any menu). Keep its name: `ethusd.1m.sh` means "run every minute".
 3. That's it. Ledgebar checks the folder every few seconds.
 
-Many plugins only call an API and print the result, so they run as they are. Plugins that rely on macOS-only tools such as `osascript`, `pmset` or `defaults` won't work. In our rough count, about two thirds of xbar-plugins don't use any of them.
+Many plugins only call an API and print the result, so they run as they are. Plugins that rely on macOS-only tools such as `osascript`, `pmset` or `defaults` won't work. We read all 772 plugins in xbar-plugins (December 2026): about 70% don't use any of them. We also ran 43 that looked ready; 24 worked as they were, and the rest called services that no longer answer or needed an API key, which would fail on a Mac too.
+
+Two things many plugins expect, and how to get them on Windows:
+
+- Python plugins often use `requests`: `pip install requests`.
+- Shell plugins often use `jq`: `winget install jqlang.jq`.
 
 Some plugins have settings, declared as `<xbar.var>` lines (an API key, a currency). Ledgebar passes their defaults to the plugin. To change one, put a JSON file next to the plugin, named like xbar names it: for `prices.5m.sh`, `prices.5m.sh.vars.json` with
 

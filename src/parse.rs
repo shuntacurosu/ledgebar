@@ -144,6 +144,10 @@ pub fn parse_output(out: &str) -> Output {
             continue;
         }
         let line = parse_line(raw);
+        let hidden = line.depth == 0 && line.item.param("dropdown") == Some("false") && line.item.param("alternate") != Some("true");
+        if in_body && hidden {
+            continue;
+        }
         if in_body {
             insert_at_deepest_parent(&mut result.body, line.depth, line.item);
         } else {
@@ -178,7 +182,10 @@ pub fn parse_color(s: &str) -> Option<(u8, u8, u8)> {
         "pink" => (255, 55, 95),
         "cyan" => (100, 210, 255),
         "gray" | "grey" => (152, 152, 157),
-        _ => return None,
+        other => {
+            let css = crate::css_colors::BY_NAME;
+            return css.binary_search_by(|(n, _)| (*n).cmp(other)).ok().map(|i| css[i].1);
+        }
     })
 }
 
@@ -225,6 +232,23 @@ mod tests {
     }
 
     #[test]
+    fn parameters_after_extra_pipes_still_count() {
+        let i = parse_line("Open website | href=https://xbarapp.com | color=red | key=CmdOrCtrl+o").item;
+        assert_eq!(i.text, "Open website");
+        assert_eq!(i.param("href"), Some("https://xbarapp.com"));
+        assert_eq!(i.param("color"), Some("red"));
+    }
+
+    #[test]
+    fn dropdown_false_lines_stay_out_of_the_menu() {
+        let o = parse_output("T | dropdown=false\n---\nshown\nhidden | dropdown=false\nsub\n--child | dropdown=false\n");
+        assert_eq!(o.header.len(), 1);
+        let texts: Vec<_> = o.body.iter().map(|i| i.text.as_str()).collect();
+        assert_eq!(texts, ["shown", "sub"]);
+        assert_eq!(o.body[1].children.len(), 1);
+    }
+
+    #[test]
     fn nested_separator() {
         let o = parse_output("t\n---\nsub\n--a\n-----\n--b\n");
         let c = &o.body[0].children;
@@ -238,5 +262,8 @@ mod tests {
         assert_eq!(parse_color("#fff"), Some((255, 255, 255)));
         assert_eq!(parse_color("Red"), Some((255, 69, 58)));
         assert_eq!(parse_color("nope"), None);
+        assert_eq!(parse_color("IndianRed"), Some((205, 92, 92)));
+        assert_eq!(parse_color("teal"), Some((0, 128, 128)));
+        assert!(crate::css_colors::BY_NAME.windows(2).all(|w| w[0].0 < w[1].0));
     }
 }

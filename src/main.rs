@@ -9,6 +9,7 @@
 mod ansi;
 mod autostart;
 mod bar;
+mod css_colors;
 mod emoji;
 mod image;
 mod layout;

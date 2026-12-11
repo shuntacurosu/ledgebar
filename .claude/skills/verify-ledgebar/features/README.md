@@ -8,7 +8,7 @@ The maintained source for verifying what a Ledgebar user sees and does. Read thi
 - No other Ledgebar is running. `$D launch` refuses otherwise.
 - `$D launch` has started Ledgebar with the fixture plugins, and `$D doctor` reports `ok: true`.
 - `$D` means `python .claude/skills/verify-ledgebar/drive.py`.
-- `launch` returns once the 3 items hold still for 3 polls. Before that wait, a bar still filling in (ALPHA's circle and text read as 2 items) made `click 1` open the wrong menu. One later miss right after `launch` (no menu) didn't reproduce in 7 tries.
+- `launch` returns once the 3 items hold still for 3 polls. Before that wait, a bar still filling in (ALPHA's circle and text read as 2 items) made `click 1` open the wrong menu. Twice since then, the first `click` after `launch` opened no menu; both times it was the first run of an exe whose code had just changed, and it never happened in 20 runs of an unchanged exe. If it happens, click again and note it.
 
 ## Driving conventions
 
