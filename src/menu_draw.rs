@@ -286,6 +286,7 @@ impl Painter {
             let layout = self.layout(row, (w - text_left).max(1.0), h)?;
             if !disabled {
                 render::apply_colors(&layout, &self.rt, &row.styles);
+                render::fill_backgrounds(&layout, &self.rt, Vector2 { x: text_left, y: 0.0 }, &row.styles);
             }
             self.rt.DrawTextLayout(Vector2 { x: text_left, y: 0.0 }, &layout, &brush, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
             self.rt.EndDraw(None, None)?;

@@ -58,6 +58,26 @@ pub fn apply_shape(layout: &IDWriteTextLayout, styles: &[Style]) {
     }
 }
 
+/// DirectWrite draws no backgrounds, so ANSI backgrounds are filled under the text's ranges first.
+pub fn fill_backgrounds(layout: &IDWriteTextLayout, rt: &ID2D1RenderTarget, origin: windows_numerics::Vector2, styles: &[Style]) {
+    for s in styles {
+        let Some((r, g, b)) = s.bg else { continue };
+        unsafe {
+            let mut count = 0u32;
+            let _ = layout.HitTestTextRange(s.start, s.len, origin.x, origin.y, None, &mut count);
+            let mut boxes = vec![DWRITE_HIT_TEST_METRICS::default(); count as usize];
+            if count == 0 || layout.HitTestTextRange(s.start, s.len, origin.x, origin.y, Some(&mut boxes), &mut count).is_err() {
+                continue;
+            }
+            let Ok(brush) = rt.CreateSolidColorBrush(&rgba(r, g, b, 1.0), None) else { continue };
+            for m in &boxes[..count as usize] {
+                let rect = D2D_RECT_F { left: m.left, top: m.top, right: m.left + m.width, bottom: m.top + m.height };
+                rt.FillRectangle(&rect, &brush);
+            }
+        }
+    }
+}
+
 pub fn apply_colors(layout: &IDWriteTextLayout, rt: &ID2D1RenderTarget, styles: &[Style]) {
     for s in styles {
         let Some((r, g, b)) = s.fg else { continue };
@@ -282,6 +302,7 @@ impl Renderer {
                 }
                 let layout = self.layout(c.text, c.font, text_x1 - text_x0, h as f32, scale)?;
                 apply_colors(&layout, &rt, c.font.styles);
+                fill_backgrounds(&layout, &rt, windows_numerics::Vector2 { x: text_x0, y: 0.0 }, c.font.styles);
                 let brush = rt.CreateSolidColorBrush(&rgba(c.color.0, c.color.1, c.color.2, 1.0), None)?;
                 rt.DrawTextLayout(
                     windows_numerics::Vector2 { x: text_x0, y: 0.0 },

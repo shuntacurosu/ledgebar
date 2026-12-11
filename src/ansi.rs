@@ -1,12 +1,12 @@
 //! ANSI SGR escapes in plugin output (xbar's `ansi=true`, the default), split into plain text and
-//! styled ranges. Ranges count UTF-16 units because DirectWrite takes them that way. Backgrounds are
-//! parsed but not drawn.
+//! styled ranges. Ranges count UTF-16 units because DirectWrite takes them that way.
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Style {
     pub start: u32,
     pub len: u32,
     pub fg: Option<(u8, u8, u8)>,
+    pub bg: Option<(u8, u8, u8)>,
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
@@ -16,6 +16,7 @@ pub struct Style {
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Pen {
     fg: Option<(u8, u8, u8)>,
+    bg: Option<(u8, u8, u8)>,
     bold: bool,
     italic: bool,
     underline: bool,
@@ -75,6 +76,9 @@ fn apply(pen: &mut Pen, params: &[u32]) {
             n @ 30..=37 => pen.fg = Some(palette((n - 30) as u8)),
             n @ 90..=97 => pen.fg = Some(palette((n - 90 + 8) as u8)),
             39 => pen.fg = None,
+            n @ 40..=47 => pen.bg = Some(palette((n - 40) as u8)),
+            n @ 100..=107 => pen.bg = Some(palette((n - 100 + 8) as u8)),
+            49 => pen.bg = None,
             kind @ (38 | 48) => {
                 let color = match params.get(i + 1) {
                     Some(5) => params.get(i + 2).map(|&n| (palette(n.min(255) as u8), 2)),
@@ -84,6 +88,8 @@ fn apply(pen: &mut Pen, params: &[u32]) {
                 if let Some((rgb, used)) = color {
                     if kind == 38 {
                         pen.fg = Some(rgb);
+                    } else {
+                        pen.bg = Some(rgb);
                     }
                     i += used;
                 }
@@ -112,6 +118,7 @@ pub fn parse(s: &str) -> (String, Vec<Style>) {
                         start: pos,
                         len: units,
                         fg: pen.fg,
+                        bg: pen.bg,
                         bold: pen.bold,
                         italic: pen.italic,
                         underline: pen.underline,
@@ -147,7 +154,7 @@ pub fn parse(s: &str) -> (String, Vec<Style>) {
 }
 
 fn same_pen(s: &Style, p: &Pen) -> bool {
-    s.fg == p.fg && s.bold == p.bold && s.italic == p.italic && s.underline == p.underline && s.strike == p.strike
+    s.fg == p.fg && s.bg == p.bg && s.bold == p.bold && s.italic == p.italic && s.underline == p.underline && s.strike == p.strike
 }
 
 /// Styles cut to the first `units` UTF-16 units, for `length=` truncation.
@@ -173,12 +180,14 @@ mod tests {
     }
 
     #[test]
-    fn extended_colors_and_skipped_backgrounds() {
-        let (_, s) = parse("\u{1b}[38;5;208ma\u{1b}[38;2;1;2;3mb\u{1b}[48;5;21;4mc\u{1b}[48;2;9;9;9;3md");
+    fn extended_colors_and_backgrounds() {
+        let (_, s) = parse("\u{1b}[38;5;208ma\u{1b}[38;2;1;2;3mb\u{1b}[48;5;21;4mc\u{1b}[48;2;9;9;9;3md\u{1b}[49;41me\u{1b}[103;49mf");
         assert_eq!(s[0].fg, Some((255, 135, 0)));
         assert_eq!(s[1].fg, Some((1, 2, 3)));
-        assert!(s[2].underline && s[2].fg == Some((1, 2, 3)));
-        assert!(s[3].italic && s[3].underline);
+        assert!(s[2].underline && s[2].fg == Some((1, 2, 3)) && s[2].bg == Some((0, 0, 255)));
+        assert!(s[3].italic && s[3].underline && s[3].bg == Some((9, 9, 9)));
+        assert_eq!(s[4].bg, Some((197, 15, 31)));
+        assert_eq!(s[5].bg, None);
     }
 
     #[test]

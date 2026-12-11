@@ -135,22 +135,25 @@ You only need an interpreter for the plugins that use it. Ledgebar itself needs 
 
 ## Compatibility
 
-| Supported | Not yet |
-|---|---|
-| Refresh interval in the filename (`ms` `s` `m` `h` `d`) | |
-| Multi-line titles, cycled | ANSI background colors |
-| Color emoji on the taskbar and in menus (DirectWrite) | |
-| `---` menu, `--` submenus, separators | |
-| `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` | |
-| `alternate=true` (hold **Alt**, the Mac's Option, while a menu is open) | |
-| `color` (taskbar and menu text), `length`, `trim`, `disabled` | |
-| `XBARDarkMode` / `BitBarDarkMode` env vars | |
-| `<xbar.var>` settings window, defaults and `.vars.json` values | |
-| `image=` / `templateImage=` (PNG, JPEG, GIF) on the taskbar and in menus | |
-| `:emoji:` shortcodes (xbar's table), `emojize=false` | |
-| ANSI colors (16, 256 and 24-bit), bold, italic, underline, strikethrough; `ansi=false` | |
-| Every monitor's taskbar, auto-hide taskbars | |
-| `font=` / `size=` on the taskbar and in menus (Mac-only fonts such as Menlo fall back to Consolas) | |
+| Supported |
+|---|
+| Refresh interval in the filename (`ms` `s` `m` `h` `d`) |
+| Multi-line titles, cycled |
+| Color emoji on the taskbar and in menus (DirectWrite) |
+| `---` menu, `--` submenus, separators |
+| `color` (taskbar and menu text), `length`, `trim`, `disabled`, `dropdown=false` |
+| `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` |
+| `alternate=true` (hold **Alt**, the Mac's Option, while a menu is open) |
+| `color` names: hex and the 148 CSS names (`teal`, `indianred`) |
+| `XBARDarkMode` / `BitBarDarkMode` env vars |
+| `<xbar.var>` settings window, defaults and `.vars.json` values |
+| `image=` / `templateImage=` (PNG, JPEG, GIF) on the taskbar and in menus |
+| `:emoji:` shortcodes (xbar's table), `emojize=false` |
+| ANSI colors (16, 256 and 24-bit) for text and background, bold, italic, underline, strikethrough; `ansi=false` |
+| Every monitor's taskbar, auto-hide taskbars |
+| `font=` / `size=` on the taskbar and in menus (Mac-only fonts such as Menlo fall back to Consolas) |
+
+Not supported: `key=` shortcuts, the full-text tooltip on lines shortened by `length=`, and plugins that call macOS-only tools (Browse Plugins… flags those).
 
 Something you rely on is missing? Please [open an issue](../../issues). Plugin compatibility is the top priority.
 
