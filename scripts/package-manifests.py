@@ -6,6 +6,7 @@ Usage:
 
 Downloads the installer (ledgebar-setup.exe) from the GitHub release v<version>, hashes it, and writes
     packaging/winget/manifests/s/shuntacurosu/Ledgebar/<ver>/   (copy to microsoft/winget-pkgs)
+It removes the other versions: a winget-pkgs PR takes only the newest one.
 
 The hash comes from the published asset, not from a local build. A local rebuild isn't byte-identical,
 and winget rejects a hash that doesn't match the download.
@@ -13,6 +14,7 @@ and winget rejects a hash that doesn't match the download.
 
 import hashlib
 import re
+import shutil
 import subprocess
 import tomllib
 import sys
@@ -65,7 +67,8 @@ def release_date(version: str) -> str:
 
 def winget(version: str, sha: str, released: str) -> None:
     d = ROOT / "packaging" / "winget" / "manifests" / "s" / "shuntacurosu" / "Ledgebar" / version
-    d.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(d.parent, ignore_errors=True)
+    d.mkdir(parents=True)
     header = f"# Created by scripts/package-manifests.py\n"
     files = {
         f"{WINGET_ID}.yaml": f"""{header}# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.{MANIFEST_VERSION}.schema.json
