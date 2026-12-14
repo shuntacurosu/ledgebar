@@ -22,7 +22,4 @@ description: Ledgebar の新しいバージョンを出す手順（版数更新�
    - ローカル試験は `winget settings --enable LocalManifestFiles`（管理者）→ `winget install --manifest <dir>`。
    - ユーザー単位のパッケージは、管理者の PowerShell からは `winget uninstall` できない（winget の仕様）。
    - 初回の審査が通るまでは README に winget を書かない。
-   - `Validation-Executable-Error` が付いたら: まず exe が検証 VM に無い DLL を読み込んでいないか疑う。v0.2.11 までは `VCRUNTIME140.dll` が
-     原因で付いていて、静的リンクにした v0.2.12 では自動の再検証で消えた（常駐することは問題ではなかった）。それでも消えなければ、PR のコメントで
-     `ledgebar.exe --version` は 0 で終わるので `@wingetbot installationmetadata exe add ledgebar.exe --version` をお願いしたいと書く
-     （モデレーターが実行する）。コメントはメンテナー本人が書く。
+   - `Validation-Executable-Error`（入った exe の実行結果が想定外）が付いたら、まず exe が検証 VM に無い DLL を使っていないか見る。v0.2.11 は `VCRUNTIME140.dll` で付いた（今は `check-repo.py` が防ぐ）。

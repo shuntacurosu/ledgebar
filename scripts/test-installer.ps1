@@ -33,11 +33,6 @@ Assert (Test-Path $Shortcut) 'install: Start Menu shortcut'
 Assert (Test-Path $Arp) 'install: registered in Settings > Apps'
 Assert (-not (RunValue)) 'install: Start at Login is off by default (no silent autostart)'
 Assert (Get-Process ledgebar -ErrorAction SilentlyContinue) 'install: Ledgebar launched'
-# winget の検証は入った exe を実行して終了コード 0 を求める。常駐アプリは強制終了で -1 になるので、
-# モデレーターが `installationmetadata exe add ledgebar.exe --version` で向け直せるよう、--version は 0 で終わる
-$Version = ([regex]::Match((Get-Content "$PSScriptRoot\..\Cargo.toml" -Raw), '(?m)^version = "([^"]+)"')).Groups[1].Value
-$printed = & "$AppDir\ledgebar.exe" --version | Out-String
-Assert ($LASTEXITCODE -eq 0 -and $printed.Trim() -eq "Ledgebar $Version") "install: ledgebar.exe --version prints 'Ledgebar $Version' and exits 0 (got '$($printed.Trim())', exit $LASTEXITCODE)"
 
 if (-not (Test-Path $RunKey)) { New-Item $RunKey -Force | Out-Null }
 Set-ItemProperty $RunKey -Name Ledgebar -Value "`"$AppDir\ledgebar.exe`""

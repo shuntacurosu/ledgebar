@@ -101,8 +101,8 @@ def stale_size_claims(readme: str, exe_bytes: int) -> list[str]:
 
 def dynamic_crt_imports(exe: bytes) -> list[str]:
     lowered = exe.lower()
-    return [f"{EXE} loads {dll} at run time. A clean Windows (winget's validation VM, Windows Sandbox) may not have it, "
-            "so the exe wouldn't start. Keep -C target-feature=+crt-static in .cargo/config.toml."
+    return [f"{EXE} loads {dll} at run time. winget's validation VM doesn't have it, so the exe fails validation there. "
+            "Keep -C target-feature=+crt-static in .cargo/config.toml."
             for dll in ("vcruntime140", "api-ms-win-crt-") if dll.encode() in lowered]
 
 

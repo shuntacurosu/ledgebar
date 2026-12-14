@@ -47,8 +47,7 @@ uv run --with pillow scripts/make-icon.py                 # assets/ledgebar.ico 
 | 配布物の版情報と、ダウンロードしたファイルのハッシュを確かめる | ci.yml（版数の照合と SHA256SUMS）、release.yml（タグと版数、ハッシュ）、`publish-release.py` |
 | リリースするものは CI でテストしたものだけ | release.yml はビルドせず、タグのコミットの CI 成果物を載せる |
 | アンインストールで何も残さない、既定で自動起動を仕込まない | `scripts/test-installer.ps1`（CI） |
-| exe が VC++ ランタイムの DLL（`VCRUNTIME140.dll`）を読み込まない（クリーンな Windows には無いことがあり、v0.2.11 までは winget の検証 VM で起動できずに `Validation-Executable-Error` が付いた） | `.cargo/config.toml` の `+crt-static` を `scripts/check-repo.py` が照合（ビルド済みの exe を見る。CI は build の後に実行） |
-| `ledgebar.exe --version` は常駐せず 0 で終わる（パッケージマネージャーやモデレーターが、入った exe が動くかの確認に使う） | `scripts/test-installer.ps1`（CI） |
+| exe が VC++ ランタイムの DLL（`VCRUNTIME140.dll`）を読み込まない（winget の検証 VM には無い。v0.2.11 は `Validation-Executable-Error` で止まり、静的リンクにした v0.2.12 は通った） | `.cargo/config.toml` の `+crt-static` を `scripts/check-repo.py` が照合（ビルド済みの exe を見る。CI は build の後に実行） |
 | デモ GIF に個人情報（デスクトップ、トレイ、claude-today のメニュー）を映さない | `scripts/record-demo.py` だけが GIF と `docs/demo.gif.sha256` を作り、`check-repo.py` が照合する（手で撮った GIF は CI で落ちる） |
 
 強制できない判断は、触るファイルに応じて読まれる `.claude/rules/` にある（README と公開物、GUI の確かめ方、

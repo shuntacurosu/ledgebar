@@ -849,19 +849,7 @@ fn stop_plugins() {
     APP.with(|a| a.borrow_mut().take());
 }
 
-/// `ledgebar.exe --version` prints the version and exits 0 without starting the bar. winget's validation
-/// runs every installed exe and wants exit code 0; run bare, a resident app with no main window is only
-/// ever killed (-1), so moderators point the check at `--version` instead.
-fn wants_version(mut args: impl Iterator<Item = String>) -> bool {
-    args.any(|a| a == "--version")
-}
-
 fn main() -> Result<()> {
-    if wants_version(std::env::args().skip(1)) {
-        // A GUI-subsystem exe has no console: this reaches a pipe or a file (`ledgebar.exe --version | Write-Output`).
-        println!("Ledgebar {}", env!("CARGO_PKG_VERSION"));
-        return Ok(());
-    }
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -937,21 +925,4 @@ fn main() -> Result<()> {
         stop_plugins();
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::wants_version;
-
-    fn args(a: &[&str]) -> impl Iterator<Item = String> {
-        a.iter().map(|s| s.to_string()).collect::<Vec<_>>().into_iter()
-    }
-
-    #[test]
-    fn version_flag_anywhere_but_not_bare_or_lookalikes() {
-        assert!(wants_version(args(&["--version"])));
-        assert!(wants_version(args(&["/foo", "--version"])));
-        assert!(!wants_version(args(&[])));
-        assert!(!wants_version(args(&["--versions", "-v", "version"])));
-    }
 }
