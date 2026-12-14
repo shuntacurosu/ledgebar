@@ -48,6 +48,7 @@ uv run --with pillow scripts/make-icon.py                 # assets/ledgebar.ico 
 | リリースするものは CI でテストしたものだけ | release.yml はビルドせず、タグのコミットの CI 成果物を載せる |
 | アンインストールで何も残さない、既定で自動起動を仕込まない | `scripts/test-installer.ps1`（CI） |
 | exe が VC++ ランタイムの DLL（`VCRUNTIME140.dll`）を読み込まない（winget の検証 VM には無い。v0.2.11 は `Validation-Executable-Error` で止まり、静的リンクにした v0.2.12 は通った） | `.cargo/config.toml` の `+crt-static` を `scripts/check-repo.py` が照合（ビルド済みの exe を見る。CI は build の後に実行） |
+| コードを変えた push の前に `/pstack:no-comments`、続けて `/code-review low` を通す | メンテナーの mod `push-review-gate`（`~/.claude/mods/`）が `git push` を止める。対象外のパスは `.claude/review-gate.json`（ci.yml の `paths-ignore` と同じ） |
 | デモ GIF に個人情報（デスクトップ、トレイ、claude-today のメニュー）を映さない | `scripts/record-demo.py` だけが GIF と `docs/demo.gif.sha256` を作り、`check-repo.py` が照合する（手で撮った GIF は CI で落ちる） |
 
 強制できない判断は、触るファイルに応じて読まれる `.claude/rules/` にある（README と公開物、GUI の確かめ方、
