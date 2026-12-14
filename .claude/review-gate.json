@@ -1,0 +1,10 @@
+{
+  "exempt": [
+    "**/*.md",
+    ".claude/**",
+    "docs/**",
+    "packaging/**",
+    ".githooks/**",
+    "LICENSE"
+  ]
+}
