@@ -22,7 +22,7 @@ description: Ledgebar の新しいバージョンを出す手順（版数更新�
    - ローカル試験は `winget settings --enable LocalManifestFiles`（管理者）→ `winget install --manifest <dir>`。
    - ユーザー単位のパッケージは、管理者の PowerShell からは `winget uninstall` できない（winget の仕様）。
    - 初回の審査が通るまでは README に winget を書かない。
-   - `Validation-Executable-Error` が付いたら: 検証は入った exe を引数なしで実行し、常駐する Ledgebar は強制終了で -1 になる。
-     PR のコメントで、`ledgebar.exe --version` は 0 で終わるので `@wingetbot installationmetadata exe add ledgebar.exe --version` を
-     お願いしたいと書く（モデレーターが実行する。他のパッケージもこれで通っている）。v0.2.12 から C ランタイムを exe に含めているので、VC++ 再頒布パッケージは要らないと書き添えてよい。
-     このラベルは自動の再検証では消えない（マニフェストを直して push しても、モデレーターの操作まで付いたまま）。コメントはメンテナー本人が書く。
+   - `Validation-Executable-Error` が付いたら: まず exe が検証 VM に無い DLL を読み込んでいないか疑う。v0.2.11 までは `VCRUNTIME140.dll` が
+     原因で付いていて、静的リンクにした v0.2.12 では自動の再検証で消えた（常駐することは問題ではなかった）。それでも消えなければ、PR のコメントで
+     `ledgebar.exe --version` は 0 で終わるので `@wingetbot installationmetadata exe add ledgebar.exe --version` をお願いしたいと書く
+     （モデレーターが実行する）。コメントはメンテナー本人が書く。
