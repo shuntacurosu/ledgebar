@@ -1,0 +1,6 @@
+{
+  "name": "push-review-gate",
+  "version": "0.1.0",
+  "description": "Blocks git push of code changes in this repository until /pstack:no-comments and then /code-review have run on them",
+  "types": "./types/index.d.ts"
+}
