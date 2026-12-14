@@ -47,6 +47,7 @@ uv run --with pillow scripts/make-icon.py                 # assets/ledgebar.ico 
 | 配布物の版情報と、ダウンロードしたファイルのハッシュを確かめる | ci.yml（版数の照合と SHA256SUMS）、release.yml（タグと版数、ハッシュ）、`publish-release.py` |
 | リリースするものは CI でテストしたものだけ | release.yml はビルドせず、タグのコミットの CI 成果物を載せる |
 | アンインストールで何も残さない、既定で自動起動を仕込まない | `scripts/test-installer.ps1`（CI） |
+| `ledgebar.exe --version` は常駐せず 0 で終わる（winget の検証は exe を実行して 0 を求め、常駐アプリは強制終了で -1 になり `Validation-Executable-Error` が付く） | `scripts/test-installer.ps1`（CI） |
 | デモ GIF に個人情報（デスクトップ、トレイ、claude-today のメニュー）を映さない | `scripts/record-demo.py` だけが GIF と `docs/demo.gif.sha256` を作り、`check-repo.py` が照合する（手で撮った GIF は CI で落ちる） |
 
 強制できない判断は、触るファイルに応じて読まれる `.claude/rules/` にある（README と公開物、GUI の確かめ方、

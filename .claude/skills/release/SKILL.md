@@ -22,3 +22,6 @@ description: Ledgebar の新しいバージョンを出す手順（版数更新�
    - ローカル試験は `winget settings --enable LocalManifestFiles`（管理者）→ `winget install --manifest <dir>`。
    - ユーザー単位のパッケージは、管理者の PowerShell からは `winget uninstall` できない（winget の仕様）。
    - 初回の審査が通るまでは README に winget を書かない。
+   - `Validation-Executable-Error` が付いたら: 検証は入った exe を引数なしで実行し、常駐する Ledgebar は強制終了で -1 になる。
+     PR のコメントで、`ledgebar.exe --version` は 0 で終わるので `@wingetbot installationmetadata exe add ledgebar.exe --version` を
+     お願いしたいと書く（モデレーターが実行する。他のパッケージもこれで通っている）。コメントはメンテナー本人が書く。
