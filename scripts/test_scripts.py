@@ -35,6 +35,10 @@ class CheckRepo(unittest.TestCase):
         self.assertEqual(len(self.cr.stale_size_claims(readme, 536_064)), 2)
         self.assertEqual(self.cr.stale_size_claims("about 550 KB", 547_840), [])
 
+    def test_dynamic_crt_imports(self):
+        self.assertEqual(len(self.cr.dynamic_crt_imports(b"\0KERNEL32.dll\0VCRUNTIME140.dll\0api-ms-win-crt-heap-l1-1-0.dll\0")), 2)
+        self.assertEqual(self.cr.dynamic_crt_imports(b"\0KERNEL32.dll\0USER32.dll\0"), [])
+
 
 class BumpVersion(unittest.TestCase):
     bump = load("bump-version")

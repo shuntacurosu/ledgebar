@@ -4,7 +4,8 @@ Usage:
     python scripts/check-repo.py          # check what is tracked now (and staged)
     python scripts/check-repo.py <rev>    # check a past commit, e.g. to prove a rule
 
-With target/release/ledgebar.exe built, it also checks the README's "about N KB" against it.
+With target/release/ledgebar.exe built, it also checks the README's "about N KB" against it,
+and that it doesn't need the VC++ runtime DLLs.
 """
 
 import hashlib
@@ -98,6 +99,19 @@ def stale_size_claims(readme: str, exe_bytes: int) -> list[str]:
             if abs(kb - actual_kb) > actual_kb * SIZE_TOLERANCE]
 
 
+def dynamic_crt_imports(exe: bytes) -> list[str]:
+    lowered = exe.lower()
+    return [f"{EXE} loads {dll} at run time. A clean Windows (winget's validation VM, Windows Sandbox) may not have it, "
+            "so the exe wouldn't start. Keep -C target-feature=+crt-static in .cargo/config.toml."
+            for dll in ("vcruntime140", "api-ms-win-crt-") if dll.encode() in lowered]
+
+
+def built_exe_imports(rev: str | None) -> list[str]:
+    if rev or not os.path.exists(EXE):
+        return []
+    return dynamic_crt_imports(read_bytes(EXE, None))
+
+
 def built_exe_size_claims(rev: str | None) -> list[str]:
     if rev or not os.path.exists(EXE):
         return []
@@ -108,7 +122,7 @@ def main() -> int:
     rev = sys.argv[1] if len(sys.argv) > 1 else None
     files = tracked(rev)
     errors = (forbidden_paths(files) + foreign_examples(files, rev) + demo_not_from_script(files, rev)
-              + built_exe_size_claims(rev) + windows_11_only(files, rev))
+              + built_exe_size_claims(rev) + built_exe_imports(rev) + windows_11_only(files, rev))
     for e in errors:
         print(f"error: {e}")
     print(f"check-repo: {len(files)} files, {len(errors)} errors" + (f" at {rev}" if rev else ""))

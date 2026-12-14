@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="../../releases/latest/download/ledgebar-setup.exe"><b>⬇ Download for Windows 11</b></a>
-  &nbsp;·&nbsp; free and open source &nbsp;·&nbsp; about 690 KB
+  &nbsp;·&nbsp; free and open source &nbsp;·&nbsp; about 820 KB
 </p>
 
 <p align="center">

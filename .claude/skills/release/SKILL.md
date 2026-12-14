@@ -24,4 +24,5 @@ description: Ledgebar の新しいバージョンを出す手順（版数更新�
    - 初回の審査が通るまでは README に winget を書かない。
    - `Validation-Executable-Error` が付いたら: 検証は入った exe を引数なしで実行し、常駐する Ledgebar は強制終了で -1 になる。
      PR のコメントで、`ledgebar.exe --version` は 0 で終わるので `@wingetbot installationmetadata exe add ledgebar.exe --version` を
-     お願いしたいと書く（モデレーターが実行する。他のパッケージもこれで通っている）。コメントはメンテナー本人が書く。
+     お願いしたいと書く（モデレーターが実行する。他のパッケージもこれで通っている）。v0.2.12 から C ランタイムを exe に含めているので、VC++ 再頒布パッケージは要らないと書き添えてよい。
+     このラベルは自動の再検証では消えない（マニフェストを直して push しても、モデレーターの操作まで付いたまま）。コメントはメンテナー本人が書く。
