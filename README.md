@@ -44,7 +44,7 @@ Ledgebar runs plugins written for [xbar](https://github.com/matryer/xbar), the M
 
 1. **Install.** Download [`ledgebar-setup.exe`](../../releases/latest/download/ledgebar-setup.exe) and run it. It installs for your account, without admin rights. Windows may say "Windows protected your PC" because the file isn't code-signed yet ([why](#is-it-safe)): click **More info → Run anyway**.
 2. **Look next to the clock.** Example plugins appear: CPU/RAM, the song or video playing in any app, the battery of your wireless mouse, headphones and other devices, and on a laptop its own battery. Click one to see its menu.
-3. **Add more.** In any menu, choose **Browse Plugins…**, pick one, and click **Install…**. It shows up on the taskbar a few seconds later. At the top, **Ledgebar for Windows** has a dark/light mode switch, a keep-awake switch and a network status, which come with Ledgebar.
+3. **Add more.** In any menu, choose **Browse Plugins…**, pick one, and click **Install…**. It shows up on the taskbar a few seconds later. At the top, **Ledgebar for Windows** has a dark/light mode switch, a keep-awake switch, a network status and a screenshot button, which come with Ledgebar.
 
 That's it. In any menu you'll also find **Start at Login** (off until you turn it on), **Open Plugin Folder** and **Quit Ledgebar**. After quitting, press the Windows key and type *Ledgebar* to start it again.
 
