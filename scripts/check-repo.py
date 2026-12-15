@@ -28,7 +28,7 @@ RULES = [
     (re.compile(r"\.stackdump$"),
      "A crash dump is tracked. Run `git rm --cached {path}`; .gitignore already ignores it."),
     (re.compile(r"^plugins/"),
-     "{path} is in plugins/, the personal development folder. Put bundled examples in examples/plugins/; "
+     "{path} is in plugins/, the personal development folder. Put bundled examples in examples/plugins/ or examples/more-plugins/; "
      "never commit plugins from xbar-plugins, they belong to their authors."),
     (re.compile(r"^target/"),
      "Build output is tracked. Run `git rm -r --cached target`."),
@@ -63,7 +63,7 @@ def forbidden_paths(files: list[str]) -> list[str]:
 def foreign_examples(files: list[str], rev: str | None) -> list[str]:
     errors = []
     for path in files:
-        if path.startswith("examples/plugins/"):
+        if path.startswith("examples/"):
             for author in re.findall(r"<xbar\.author\.github>([^<]+)<", read(path, rev)):
                 if author.strip() != OURS:
                     errors.append(f"{path} is by {author.strip()} (xbar-plugins). Don't bundle other authors' plugins; "

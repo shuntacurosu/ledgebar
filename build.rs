@@ -23,17 +23,24 @@ fn embed_emoji() {
     println!("cargo:rerun-if-changed=data/emoji-shortcodes.txt");
 }
 
+/// examples/plugins/ is copied into a new plugin folder; examples/more-plugins/ is only offered in Browse Plugins.
 fn embed_examples() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples").join("plugins");
-    let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file()).collect();
-    files.sort();
-    let entries: String = files
+    let consts: String = [("EXAMPLES", "plugins"), ("MORE_EXAMPLES", "more-plugins")]
         .iter()
-        .map(|p| format!("    ({:?}, include_str!({:?})),\n", p.file_name().unwrap().to_str().unwrap(), p.display().to_string()))
+        .map(|(name, folder)| {
+            let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples").join(folder);
+            let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file()).collect();
+            files.sort();
+            let entries: String = files
+                .iter()
+                .map(|p| format!("    ({:?}, include_str!({:?})),\n", p.file_name().unwrap().to_str().unwrap(), p.display().to_string()))
+                .collect();
+            println!("cargo:rerun-if-changed=examples/{folder}");
+            format!("pub const {name}: &[(&str, &str)] = &[\n{entries}];\n")
+        })
         .collect();
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("examples.rs");
-    std::fs::write(out, format!("pub const EXAMPLES: &[(&str, &str)] = &[\n{entries}];\n")).unwrap();
-    println!("cargo:rerun-if-changed=examples/plugins");
+    std::fs::write(out, consts).unwrap();
 }
 
 fn embed_resources() {

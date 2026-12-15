@@ -39,7 +39,7 @@ uv run --with pillow scripts/make-icon.py                 # assets/ledgebar.ico 
 | README の exe サイズ（「about N KB」）を実物と合わせる（400 KB のまま 536 KB になっていた） | `scripts/check-repo.py`（ビルド済みの exe と 5% 以内で照合。CI は build の後にも実行） |
 | CI で落ちるものをコミットしない（テストの失敗を `;` でつないだ commit が素通りした） | `.githooks/pre-commit`（`core.hooksPath`） |
 | キャッシュ・クラッシュダンプ・`plugins/`・他人のプラグインをコミットしない | `scripts/check-repo.py`（CI） |
-| 同梱サンプルの一覧を手で書かない | `build.rs` が `examples/plugins/` を自動で埋め込む |
+| 同梱サンプルの一覧を手で書かない。初回に入れるか、Browse Plugins で選ぶだけかはフォルダーで決める | `build.rs` が `examples/plugins/`（初回にプラグインのフォルダーへ入れる）と `examples/more-plugins/`（Browse Plugins の Ledgebar for Windows に並ぶだけ）を埋め込む。`main::tests` と `catalog::tests` が照合 |
 | 版数を手で書き換えない（windows クレートの `0.101` を巻き込んだ） | `scripts/bump-version.py` とそのテスト、release.yml のタグと版数の照合 |
 | AppId をコピーしない | `package-manifests.py` と `test-installer.ps1` が `ledgebar.iss` から読む |
 | 数字が短くなっても項目をずらさない | `layout::StickyWidths` とそのテスト |

@@ -939,3 +939,21 @@ fn main() -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_plugin_folder_gets_only_the_first_run_plugins() {
+        let dir = std::env::temp_dir().join(format!("ledgebar-first-run-{}", std::process::id())).join("plugins");
+        create_plugin_dir_with_examples(&dir);
+        let mut found: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        found.sort();
+        let mut expected: Vec<String> = EXAMPLES.iter().map(|(name, _)| name.to_string()).collect();
+        expected.sort();
+        assert_eq!(found, expected);
+        assert!(MORE_EXAMPLES.iter().all(|(name, _)| !dir.join(name).exists()));
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    }
+}

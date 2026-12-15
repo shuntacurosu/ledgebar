@@ -25,6 +25,29 @@ const PYTHON_PACKAGES: &[(&str, &str)] = &[
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
     pub path: String,
+    /// A plugin embedded in Ledgebar: its source is at hand, and its page is in Ledgebar's repository.
+    pub bundled: Option<Bundled>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bundled {
+    pub folder: &'static str,
+    pub source: &'static str,
+}
+
+pub const BUNDLED_CATEGORY: &str = "Ledgebar for Windows";
+
+/// Every plugin embedded in Ledgebar, the ones a new plugin folder starts with first.
+pub fn bundled() -> Vec<Entry> {
+    [("plugins", crate::EXAMPLES), ("more-plugins", crate::MORE_EXAMPLES)]
+        .iter()
+        .flat_map(|(folder, files)| {
+            files.iter().map(move |(name, source)| Entry {
+                path: format!("{BUNDLED_CATEGORY}/{name}"),
+                bundled: Some(Bundled { folder, source }),
+            })
+        })
+        .collect()
 }
 
 impl Entry {
@@ -37,7 +60,10 @@ impl Entry {
     }
 
     pub fn page_url(&self) -> String {
-        format!("https://github.com/{REPO}/blob/{BRANCH}/{}", net::encode_path(&self.path))
+        match self.bundled {
+            Some(b) => format!("{}/blob/main/examples/{}/{}", env!("CARGO_PKG_REPOSITORY"), b.folder, net::encode_path(self.file_name())),
+            None => format!("https://github.com/{REPO}/blob/{BRANCH}/{}", net::encode_path(&self.path)),
+        }
     }
 }
 
@@ -49,7 +75,7 @@ pub fn parse_tree(text: &str) -> Result<Vec<Entry>, String> {
         .filter(|e| e.get("type").and_then(json::Value::as_str) == Some("blob"))
         .filter_map(|e| e.get("path").and_then(json::Value::as_str))
         .filter(|p| p.contains('/') && !p.split('/').any(|s| s.starts_with('.')) && !p.starts_with("Enabled/"))
-        .map(|p| Entry { path: p.to_string() })
+        .map(|p| Entry { path: p.to_string(), bundled: None })
         .filter(|e| SCRIPT_EXTENSIONS.contains(&e.ext().as_str()))
         .collect();
     out.sort_by_key(|e| e.path.to_ascii_lowercase());
@@ -148,7 +174,22 @@ mod tests {
     use super::*;
 
     fn entry(p: &str) -> Entry {
-        Entry { path: p.into() }
+        Entry { path: p.into(), bundled: None }
+    }
+
+    #[test]
+    fn every_embedded_plugin_is_offered_once_with_its_page_in_ledgebars_repository() {
+        let offered = bundled();
+        assert_eq!(offered.len(), crate::EXAMPLES.len() + crate::MORE_EXAMPLES.len());
+        let mut names: Vec<&str> = offered.iter().map(Entry::file_name).collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), offered.len());
+        for e in &offered {
+            let b = e.bundled.expect("bundled");
+            assert!(e.path.starts_with(BUNDLED_CATEGORY));
+            assert_eq!(e.page_url(), format!("{}/blob/main/examples/{}/{}", env!("CARGO_PKG_REPOSITORY"), b.folder, e.file_name()));
+        }
     }
 
     #[test]

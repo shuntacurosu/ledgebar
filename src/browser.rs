@@ -1,6 +1,6 @@
-//! Browse Plugins: lists xbar-plugins from GitHub, shows a plugin's metadata and what may stop it on
-//! Windows, and installs it into the plugin folder after the user confirms. Network use happens only
-//! here, on the user's request (README, Privacy). Fetches run on worker threads; their results come
+//! Browse Plugins: lists Ledgebar's own Windows plugins, then xbar-plugins from GitHub, shows a
+//! plugin's metadata and what may stop it on Windows, and installs it into the plugin folder after the
+//! user confirms. Network use happens only here, on the user's request (README, Privacy). Fetches run on worker threads; their results come
 //! back through a channel and WM_APP_FETCHED.
 
 use crate::catalog::{self, Entry};
@@ -96,7 +96,7 @@ pub fn open(dir: &Path, dark: bool, scale: f32, on_installed: Box<dyn Fn(&Path)>
     }
     let px = |v: i32| (v as f32 * scale).round() as i32;
     let client = (px(CLIENT_PX_AT_96DPI.0), px(CLIENT_PX_AT_96DPI.1));
-    let Some(frame) = ui::open(w!("LedgebarBrowser"), Some(wndproc), "Browse xbar plugins - Ledgebar", client, dark, scale) else {
+    let Some(frame) = ui::open(w!("LedgebarBrowser"), Some(wndproc), "Browse plugins - Ledgebar", client, dark, scale) else {
         return;
     };
     let (m, row, list_w, bw) = (frame.px(MARGIN_PX_AT_96DPI), frame.px(ROW_PX_AT_96DPI), frame.px(LIST_W_PX_AT_96DPI), frame.px(BUTTON_W_PX_AT_96DPI));
@@ -111,7 +111,7 @@ pub fn open(dir: &Path, dark: bool, scale: f32, on_installed: Box<dyn Fn(&Path)>
     let view = frame.child(w!("BUTTON"), "View on GitHub", WS_TABSTOP.0 | WS_DISABLED.0, (client.0 - m - 3 * bw - 2 * m / 2, by, bw, row), ID_VIEW);
     let install = frame.child(w!("BUTTON"), "Install…", WS_TABSTOP.0 | WS_DISABLED.0 | BS_DEFPUSHBUTTON as u32, (client.0 - m - 2 * bw - m / 2, by, bw, row), ID_INSTALL);
     frame.child(w!("BUTTON"), "Close", WS_TABSTOP.0, (client.0 - m - bw, by, bw, row), ID_CLOSE);
-    ui::set_text(details, "Pick a plugin on the left to see what it does and whether it runs on Windows.\r\n\r\nPlugins come from github.com/matryer/xbar-plugins and belong to their authors.");
+    ui::set_text(details, "Pick a plugin on the left to see what it does and whether it runs on Windows.\r\n\r\nThe ones under Ledgebar for Windows come with Ledgebar. The rest come from github.com/matryer/xbar-plugins and belong to their authors.");
     let hwnd = frame.hwnd;
     let (tx, rx) = mpsc::channel();
     let cached = LIST_CACHE.with(|c| c.borrow().clone());
@@ -124,15 +124,17 @@ pub fn open(dir: &Path, dark: bool, scale: f32, on_installed: Box<dyn Fn(&Path)>
         }
         None => fetch(hwnd, &tx, || Fetched::List(catalog::fetch_list())),
     }
-    let window = Window {
+    let bundled = catalog::bundled();
+    let sources = bundled.iter().filter_map(|e| Some((e.path.clone(), Ok(e.bundled?.source.to_string())))).collect();
+    let mut window = Window {
         frame,
         dir: dir.to_path_buf(),
         on_installed,
         tx,
         rx,
-        all: vec![],
+        all: bundled,
         shown: vec![],
-        sources: HashMap::new(),
+        sources,
         selected: None,
         search,
         list,
@@ -141,6 +143,8 @@ pub fn open(dir: &Path, dark: bool, scale: f32, on_installed: Box<dyn Fn(&Path)>
         install,
         view,
     };
+    window.refilter();
+    ui::set_text(status, "Loading the plugin list from GitHub…");
     OPEN.with(|o| *o.borrow_mut() = Some(window));
     unsafe {
         let _ = ShowWindow(hwnd, SW_SHOW);
@@ -250,7 +254,7 @@ impl Window {
             match f {
                 Fetched::List(Ok(list)) => {
                     LIST_CACHE.with(|c| *c.borrow_mut() = Some(list.clone()));
-                    self.all = list;
+                    self.all = catalog::bundled().into_iter().chain(list).collect();
                     self.refilter();
                 }
                 Fetched::List(Err(err)) => {
