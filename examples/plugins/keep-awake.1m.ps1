@@ -5,7 +5,6 @@ param([ValidateSet('show', '30', '60', '120', 'on', 'off')] [string]$Action = 's
 
 $stateFile = Join-Path ([IO.Path]::GetTempPath()) 'ledgebar-keep-awake.json'
 
-# The process that holds the request, if it is still the one the state file names.
 function Get-Holder {
     if (-not (Test-Path $stateFile)) { return $null }
     $state = Get-Content $stateFile -Raw | ConvertFrom-Json
