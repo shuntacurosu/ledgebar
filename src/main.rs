@@ -193,12 +193,16 @@ fn is_dark_mode() -> bool {
 }
 
 /// uxtheme の序数 135 (SetPreferredAppMode) / 136 (FlushMenuThemes) は非公開 API
+/// uxtheme's PreferredAppMode values.
+const FORCE_DARK: i32 = 2;
+const FORCE_LIGHT: i32 = 3;
+
 fn set_menu_theme(dark: bool) {
     unsafe {
         let Ok(ux) = LoadLibraryW(w!("uxtheme.dll")) else { return };
         if let Some(set_mode) = GetProcAddress(ux, PCSTR(135 as *const u8)) {
             let f: extern "system" fn(i32) -> i32 = std::mem::transmute(set_mode);
-            f(if dark { 2 } else { 3 }); // ForceDark, ForceLight
+            f(if dark { FORCE_DARK } else { FORCE_LIGHT });
         }
         if let Some(flush) = GetProcAddress(ux, PCSTR(136 as *const u8)) {
             let f: extern "system" fn() = std::mem::transmute(flush);
@@ -424,7 +428,6 @@ impl App {
         changed
     }
 
-    /// Windows says nothing about which setting changed, so the theme is read again on each change.
     fn follow_theme(&mut self) {
         let dark = is_dark_mode();
         if dark == self.dark {

@@ -45,7 +45,6 @@ PLUGINS = WORK / "plugins"
 RUN = WORK / "run.json"
 EVIDENCE_ROOT = WORK / "evidence"
 EXPECTED_ITEMS = 3
-# How far a pixel must be from the taskbar color to count as text: a dark taskbar is near 30, a light one near 240.
 TEXT_CONTRAST = 100
 MAX_GAP_IN_ITEM_PX = 14
 MENU_ROOM_PX = 320

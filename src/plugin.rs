@@ -53,12 +53,13 @@ impl Plugin {
             if let Some(mut c) = child {
                 let _ = c.wait();
             }
-            // xbar refreshes only after the settle; refreshing first as well shows a change the
-            // command made at once a half second sooner, and the second run catches a slow one.
-            let _ = tx.send(Cmd::Refresh);
+            let refresh = || {
+                let _ = tx.send(Cmd::Refresh);
+            };
+            refresh();
             if settle {
                 std::thread::sleep(SETTLE_BEFORE_REFRESH);
-                let _ = tx.send(Cmd::Refresh);
+                refresh();
             }
         });
     }
@@ -216,7 +217,6 @@ fn command_for(path: &Path) -> Result<Command, String> {
     Ok(cmd)
 }
 
-/// The theme is read at each run, so a plugin started before a switch between dark and light sees the new one.
 fn plugin_env(cmd: &mut Command, plugin: &Path) {
     let dark = if crate::is_dark_mode() { "true" } else { "false" };
     cmd.envs(crate::vars::env_for(plugin))

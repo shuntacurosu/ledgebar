@@ -11,8 +11,9 @@ if ($Mode -ne 'show') {
     Set-ItemProperty $key -Name SystemUsesLightTheme -Value $light -Type DWord
     # Windows' Settings app sends this after the same two writes; the taskbar and open apps redraw on it.
     Add-Type -Namespace Ledgebar -Name User32 -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wParam, string lParam, uint flags, uint timeout, out UIntPtr result);'
+    $HWND_BROADCAST, $WM_SETTINGCHANGE, $SMTO_ABORTIFHUNG = [IntPtr]0xffff, 0x1A, 2
     $result = [UIntPtr]::Zero
-    [Ledgebar.User32]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'ImmersiveColorSet', 2, 1000, [ref]$result) | Out-Null
+    [Ledgebar.User32]::SendMessageTimeout($HWND_BROADCAST, $WM_SETTINGCHANGE, [UIntPtr]::Zero, 'ImmersiveColorSet', $SMTO_ABORTIFHUNG, 1000, [ref]$result) | Out-Null
     exit
 }
 
@@ -25,7 +26,6 @@ $name = { param($light) if ($light -eq 0) { 'Dark' } else { 'Light' } }
 if ($isDark) { $moon } else { $sun }
 '---'
 $self = $PSCommandPath
-# Windows paths can't hold a double quote, but they can hold an apostrophe.
 if ($isDark) { '{0} Switch to light mode | bash="{1}" param1=light terminal=false refresh=true' -f $sun, $self }
 else { '{0} Switch to dark mode | bash="{1}" param1=dark terminal=false refresh=true' -f $moon, $self }
 '---'

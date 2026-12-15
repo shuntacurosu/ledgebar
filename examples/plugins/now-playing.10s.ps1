@@ -58,7 +58,6 @@ if ($media.AlbumTitle) { "$(Clean $media.AlbumTitle) | color=#8b949e" }
 '---'
 $self = $PSCommandPath
 $playPause = if ($isPlaying) { "$pause Pause" } else { "$play Play" }
-# Windows paths can't hold a double quote, but they can hold an apostrophe.
 '{0} | bash="{1}" param1=toggle terminal=false refresh=true' -f $playPause, $self
 '{0} Next | bash="{1}" param1=next terminal=false refresh=true' -f $next, $self
 '{0} Previous | bash="{1}" param1=previous terminal=false refresh=true' -f $previous, $self
