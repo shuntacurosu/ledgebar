@@ -1,5 +1,3 @@
-# Your personal plugin folder for development (LEDGEBAR_PLUGINS). Never committed:
-# plugins from xbar-plugins belong to their authors. Bundled examples live in examples/plugins/ and examples/more-plugins/.
 /plugins/
 /target
 __pycache__/

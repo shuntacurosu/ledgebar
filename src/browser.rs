@@ -1,8 +1,3 @@
-//! Browse Plugins: lists Ledgebar's own Windows plugins, then xbar-plugins from GitHub, shows a
-//! plugin's metadata and what may stop it on Windows, and installs it into the plugin folder after the
-//! user confirms. Network use happens only here, on the user's request (README, Privacy). Fetches run on worker threads; their results come
-//! back through a channel and WM_APP_FETCHED.
-
 use crate::catalog::{self, Entry};
 use crate::plugin::{self, Schedule};
 use crate::ui::{self, Frame};

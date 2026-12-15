@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `browse-bundled` the embedded plugins (`examples/plugins/` and `examples/more-plugins/`) head the list before GitHub answers; their details and Install… need no download, and View on GitHub opens the file in Ledgebar's repository.
+- `browse-bundled` the embedded plugins (`examples/first-run/` and `examples/browse-only/`) head the list before GitHub answers; their details and Install… need no download, and View on GitHub opens the file in Ledgebar's repository.
 - `browse-list` the list fills from GitHub, about 776 entries; the search box filters by path.
 - `browse-details` title, author, description, interval, dependencies, and hints: ✖ for blockers (macOS-only command, unsupported language, Python 2), • for fixable needs (pip package with its pip name, `jq`, `bc`, settings to fill in).
 - `browse-install` confirmation, then the file in the plugin folder and a new item on the bar; a second confirmation before replacing a file.

@@ -28,7 +28,7 @@ RULES = [
     (re.compile(r"\.stackdump$"),
      "A crash dump is tracked. Run `git rm --cached {path}`; .gitignore already ignores it."),
     (re.compile(r"^plugins/"),
-     "{path} is in plugins/, the personal development folder. Put bundled examples in examples/plugins/ or examples/more-plugins/; "
+     "{path} is in plugins/, the personal development folder. Put bundled examples in examples/first-run/ or examples/browse-only/; "
      "never commit plugins from xbar-plugins, they belong to their authors."),
     (re.compile(r"^target/"),
      "Build output is tracked. Run `git rm -r --cached target`."),

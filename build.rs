@@ -23,9 +23,8 @@ fn embed_emoji() {
     println!("cargo:rerun-if-changed=data/emoji-shortcodes.txt");
 }
 
-/// examples/plugins/ is copied into a new plugin folder; examples/more-plugins/ is only offered in Browse Plugins.
 fn embed_examples() {
-    let consts: String = [("EXAMPLES", "plugins"), ("MORE_EXAMPLES", "more-plugins")]
+    let consts: String = [("FIRST_RUN_PLUGINS", "first-run"), ("BROWSE_ONLY_PLUGINS", "browse-only")]
         .iter()
         .map(|(name, folder)| {
             let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples").join(folder);

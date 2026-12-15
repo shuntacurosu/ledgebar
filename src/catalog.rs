@@ -25,7 +25,6 @@ const PYTHON_PACKAGES: &[(&str, &str)] = &[
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
     pub path: String,
-    /// A plugin embedded in Ledgebar: its source is at hand, and its page is in Ledgebar's repository.
     pub bundled: Option<Bundled>,
 }
 
@@ -37,9 +36,8 @@ pub struct Bundled {
 
 pub const BUNDLED_CATEGORY: &str = "Ledgebar for Windows";
 
-/// Every plugin embedded in Ledgebar, the ones a new plugin folder starts with first.
 pub fn bundled() -> Vec<Entry> {
-    [("plugins", crate::EXAMPLES), ("more-plugins", crate::MORE_EXAMPLES)]
+    [("first-run", crate::FIRST_RUN_PLUGINS), ("browse-only", crate::BROWSE_ONLY_PLUGINS)]
         .iter()
         .flat_map(|(folder, files)| {
             files.iter().map(move |(name, source)| Entry {
@@ -180,7 +178,7 @@ mod tests {
     #[test]
     fn every_embedded_plugin_is_offered_once_with_its_page_in_ledgebars_repository() {
         let offered = bundled();
-        assert_eq!(offered.len(), crate::EXAMPLES.len() + crate::MORE_EXAMPLES.len());
+        assert_eq!(offered.len(), crate::FIRST_RUN_PLUGINS.len() + crate::BROWSE_ONLY_PLUGINS.len());
         let mut names: Vec<&str> = offered.iter().map(Entry::file_name).collect();
         names.sort();
         names.dedup();
