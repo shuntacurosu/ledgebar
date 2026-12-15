@@ -43,7 +43,7 @@ Ledgebar runs plugins written for [xbar](https://github.com/matryer/xbar), the M
 ## Get started
 
 1. **Install.** Download [`ledgebar-setup.exe`](../../releases/latest/download/ledgebar-setup.exe) and run it. It installs for your account, without admin rights. Windows may say "Windows protected your PC" because the file isn't code-signed yet ([why](#is-it-safe)): click **More info → Run anyway**.
-2. **Look next to the clock.** Three example plugins appear: CPU/RAM, the song or video playing in any app, and a dark/light mode switch. Click one to see its menu.
+2. **Look next to the clock.** Example plugins appear: CPU/RAM, the song or video playing in any app, a dark/light mode switch, and on a laptop the battery. Click one to see its menu.
 3. **Add more.** In any menu, choose **Browse Plugins…**, pick one, and click **Install…**. It shows up on the taskbar a few seconds later.
 
 That's it. In any menu you'll also find **Start at Login** (off until you turn it on), **Open Plugin Folder** and **Quit Ledgebar**. After quitting, press the Windows key and type *Ledgebar* to start it again.
@@ -149,7 +149,8 @@ Use [xbar](https://github.com/matryer/xbar), the original. Ledgebar exists to br
 | `href`, `bash` / `shell` + `paramN`, `terminal`, `refresh` |
 | `alternate=true` (hold **Alt**, the Mac's Option, while a menu is open) |
 | `color` names: hex and the 148 CSS names (`teal`, `indianred`) |
-| `XBARDarkMode` / `BitBarDarkMode` env vars |
+| `XBARDarkMode` / `BitBarDarkMode` env vars, re-run when Windows switches between dark and light |
+| A plugin that prints nothing has no item (a battery plugin on a desktop PC) |
 | `<xbar.var>` settings window, defaults and `.vars.json` values |
 | `image=` / `templateImage=` (PNG, JPEG, GIF) on the taskbar and in menus |
 | `:emoji:` shortcodes (xbar's table), `emojize=false` |
@@ -219,7 +220,7 @@ The Windows binaries are **not code-signed yet**. We plan to apply to the [SignP
 
 ## Privacy
 
-Ledgebar will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Ledgebar itself only runs the plugin scripts in your plugin folder and opens links you click. When you open **Browse Plugins…**, it downloads the list of xbar-plugins from GitHub (`api.github.com`), and the plugins you select or install (`raw.githubusercontent.com`); these requests carry nothing about you beyond what any web request does. Ledgebar sends no usage data or telemetry. What a plugin does, including any network access, is defined by that plugin's script, which you choose to install. The bundled example plugins only read local information: CPU and memory usage, what Windows' media controls say is playing, and the dark/light setting, which the Dark Mode plugin changes only when you choose it from its menu.
+Ledgebar will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Ledgebar itself only runs the plugin scripts in your plugin folder and opens links you click. When you open **Browse Plugins…**, it downloads the list of xbar-plugins from GitHub (`api.github.com`), and the plugins you select or install (`raw.githubusercontent.com`); these requests carry nothing about you beyond what any web request does. Ledgebar sends no usage data or telemetry. What a plugin does, including any network access, is defined by that plugin's script, which you choose to install. The bundled example plugins only read local information: CPU and memory usage, the battery's charge and health, what Windows' media controls say is playing, and the dark/light setting, which the Dark Mode plugin changes only when you choose it from its menu.
 
 ## License
 
