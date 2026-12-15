@@ -88,7 +88,7 @@ Save it in your plugin folder and it appears. Colors, images, emoji, submenus an
 
 | File | Runs with |
 |---|---|
-| `.ps1` | PowerShell 7 (`pwsh`), or the Windows PowerShell that comes with Windows |
+| `.ps1` | PowerShell 7 (`pwsh`), or the Windows PowerShell that comes with Windows. A script with `#Requires -PSEdition Desktop` always runs in Windows PowerShell |
 | `.bat` `.cmd` `.exe` | Windows itself |
 | `.py` | Python |
 | `.sh` `.bash` `.zsh` | `bash` from [Git for Windows](https://gitforwindows.org/) |

@@ -2,7 +2,7 @@ use crate::parse::{Output, parse_output};
 use std::io::Read;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime};
@@ -11,6 +11,8 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
 const RUN_TIMEOUT: Duration = Duration::from_secs(60);
 const MIN_INTERVAL: Duration = Duration::from_secs(1);
+/// xbar waits this long after an item's other actions before its `refresh=true` (pkg/plugins/action.go).
+const SETTLE_BEFORE_REFRESH: Duration = Duration::from_millis(500);
 
 #[derive(Debug, PartialEq)]
 pub enum Schedule {
@@ -37,6 +39,27 @@ pub struct Plugin {
 impl Plugin {
     pub fn refresh(&self) {
         let _ = self.tx.send(Cmd::Refresh);
+    }
+
+    /// Runs a menu item's `bash=`, then its `refresh=true` the way xbar orders them: after the
+    /// command finishes (`terminal=false`), and half a second after any other action.
+    pub fn act(&self, params: &[(String, String)], dark: bool) {
+        let get = |k: &str| params.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.as_str());
+        let child = run_shell_action(params, &self.path, dark);
+        if get("refresh") != Some("true") {
+            return;
+        }
+        let settle = ["href", "bash", "shell"].iter().any(|k| get(k).is_some());
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            if let Some(mut c) = child {
+                let _ = c.wait();
+            }
+            if settle {
+                std::thread::sleep(SETTLE_BEFORE_REFRESH);
+            }
+            let _ = tx.send(Cmd::Refresh);
+        });
     }
 }
 
@@ -93,6 +116,15 @@ fn tool(names: &[&str]) -> Option<PathBuf> {
     names.iter().find_map(|n| find_in_path(n))
 }
 
+/// PowerShell's own `#Requires -PSEdition Desktop`: the script needs Windows PowerShell 5.1
+/// (Windows Runtime types, older modules), which PowerShell 7 refuses to run it under.
+fn requires_windows_powershell(source: &str) -> bool {
+    source.lines().any(|line| {
+        let words: Vec<String> = line.split_whitespace().map(str::to_ascii_lowercase).collect();
+        words.first().is_some_and(|w| w == "#requires") && words.windows(2).any(|w| w[0] == "-psedition" && w[1] == "desktop")
+    })
+}
+
 pub fn runs_extension(ext: &str) -> bool {
     matches!(ext, "sh" | "bash" | "zsh" | "py" | "ps1" | "js" | "rb" | "exe" | "cmd" | "bat")
 }
@@ -142,7 +174,9 @@ fn command_for(path: &Path) -> Result<Command, String> {
         }
         "ps1" => {
             // リダイレクト時の出力は OEM コードページになるので UTF-8 に固定する
-            let ps = tool(&["pwsh.exe", "powershell.exe"]).ok_or_else(|| need("PowerShell"))?;
+            let desktop = std::fs::read_to_string(path).is_ok_and(|s| requires_windows_powershell(&s));
+            let ps = if desktop { tool(&["powershell.exe"]) } else { tool(&["pwsh.exe", "powershell.exe"]) };
+            let ps = ps.ok_or_else(|| need("PowerShell"))?;
             let quoted = path.to_string_lossy().replace('\'', "''");
             let mut c = Command::new(ps);
             c.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"]);
@@ -266,9 +300,10 @@ fn is_script(path: &Path) -> bool {
     path.extension().is_some() && ext(path) != "exe"
 }
 
-pub fn run_shell_action(params: &[(String, String)], plugin: &Path, dark: bool) {
+/// Starts an item's `bash=` command; the child comes back when Ledgebar can wait for it (`terminal=false`).
+fn run_shell_action(params: &[(String, String)], plugin: &Path, dark: bool) -> Option<Child> {
     let get = |k: &str| params.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.as_str());
-    let Some(exe) = get("shell").or(get("bash")) else { return };
+    let exe = get("shell").or(get("bash"))?;
     let mut args: Vec<(u32, &str)> = params
         .iter()
         .filter_map(|(k, v)| k.strip_prefix("param")?.parse::<u32>().ok().map(|n| (n, v.as_str())))
@@ -283,12 +318,34 @@ pub fn run_shell_action(params: &[(String, String)], plugin: &Path, dark: bool) 
     plugin_env(&mut cmd, plugin, dark);
     let terminal = get("terminal") != Some("false");
     cmd.creation_flags(if terminal { CREATE_NEW_CONSOLE } else { CREATE_NO_WINDOW });
-    let _ = cmd.spawn();
+    let child = cmd.spawn().ok()?;
+    (!terminal).then_some(child)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_powershell_only_when_the_script_requires_it() {
+        assert!(requires_windows_powershell("# <xbar.title>x</xbar.title>\r\n#Requires -PSEdition Desktop\r\n'hi'"));
+        assert!(requires_windows_powershell("#requires -Version 5.1 -PSEdition desktop"));
+        assert!(!requires_windows_powershell("#Requires -PSEdition Core"));
+        assert!(!requires_windows_powershell("'#Requires -PSEdition Desktop' is how you ask for it"));
+        assert!(!requires_windows_powershell("Get-Date"));
+    }
+
+    #[test]
+    fn refresh_waits_for_the_command_then_settles() {
+        let (tx, rx) = mpsc::channel();
+        let plugin = Plugin { path: std::env::temp_dir().join("x.10s.cmd"), tx };
+        let p = |k: &str, v: &str| (k.to_string(), v.to_string());
+        let started = Instant::now();
+        // ping waits about a second between its two echoes
+        plugin.act(&[p("bash", "ping.exe"), p("param1", "-n"), p("param2", "2"), p("param3", "127.0.0.1"), p("terminal", "false"), p("refresh", "true")], false);
+        assert!(matches!(rx.recv_timeout(Duration::from_secs(10)), Ok(Cmd::Refresh)));
+        assert!(started.elapsed() >= Duration::from_millis(1400), "refreshed after {:?}", started.elapsed());
+    }
 
     #[test]
     fn intervals() {

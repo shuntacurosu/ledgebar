@@ -10,6 +10,7 @@ Menu items from a plugin can run a command (`bash=` with `paramN`), open a link 
 - `action-submenu` `--` lines form a submenu.
 - `menu-emoji` `:zap:` style names become emoji from xbar's table (`data/emoji-shortcodes.txt`), unless the line has `emojize=false`. The same applies to the bar text. Emoji render in color.
 - `action-refresh` Refresh re-runs the plugin at once (GAMMA counts its runs in `runs.txt`).
+- `item-refresh` an item with `refresh=true` re-runs the plugin after its `bash=` command ends (`terminal=false`), plus half a second, in xbar's order. `plugin::tests::refresh_waits_for_the_command_then_settles` checks the timing.
 
 ## How to get to it (user POV)
 

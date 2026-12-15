@@ -693,12 +693,7 @@ impl App {
                     open_url(&href);
                 }
                 if let Some(e) = self.entries.get(key) {
-                    plugin::run_shell_action(&params, &e.plugin.path, self.dark);
-                }
-                if get("refresh").as_deref() == Some("true") {
-                    if let Some(e) = self.entries.get(key) {
-                        e.plugin.refresh();
-                    }
+                    e.plugin.act(&params, self.dark);
                 }
             }
         }
