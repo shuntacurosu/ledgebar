@@ -36,7 +36,6 @@ elseif ($onPower) { 'Plugged in, not charging' }
 else { 'On battery' }
 "$percent%, $state"
 
-# Win32_Battery reports 71582788 minutes while plugged in.
 $UNKNOWN_RUNTIME = 71582788
 if (-not $onPower -and $battery.EstimatedRunTime -and $battery.EstimatedRunTime -lt $UNKNOWN_RUNTIME) {
     'About {0} left | color=#8b949e' -f (Format-Duration $battery.EstimatedRunTime)
