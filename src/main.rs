@@ -447,6 +447,8 @@ impl App {
     fn label(&self, name: &str, e: &Entry) -> Option<Label> {
         let r = e.result.as_ref()?;
         if r.output.header.is_empty() {
+            // A plugin that ran fine and printed nothing hides its item, as on xbar (a battery plugin on a desktop).
+            r.error.as_ref()?;
             let stem = name.split('.').next().unwrap_or(name);
             return Some(Label {
                 key: name.to_string(),

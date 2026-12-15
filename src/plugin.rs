@@ -270,7 +270,7 @@ pub fn run_once(path: &Path) -> RunResult {
     let output = parse_output(&stdout);
     let error = match status {
         None => Some(format!("timed out after {}s", RUN_TIMEOUT.as_secs())),
-        Some(s) if !s.success() || output.header.is_empty() => Some(if stderr.is_empty() {
+        Some(s) if !s.success() => Some(if stderr.is_empty() {
             format!("exit {}, no output", s.code().unwrap_or(-1))
         } else {
             stderr
@@ -376,6 +376,20 @@ mod tests {
         assert!(first < SETTLE_BEFORE_REFRESH, "first refresh {first:?} after the command finished");
         let second = since_command_ended();
         assert!(second >= SETTLE_BEFORE_REFRESH, "second refresh {second:?} after the command finished");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn printing_nothing_is_not_an_error_but_failing_is() {
+        let dir = std::env::temp_dir().join(format!("ledgebar-run-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let quiet = dir.join("quiet.cmd");
+        let failing = dir.join("failing.cmd");
+        std::fs::write(&quiet, "@exit /b 0\r\n").unwrap();
+        std::fs::write(&failing, "@exit /b 3\r\n").unwrap();
+        let q = run_once(&quiet);
+        assert!(q.output.header.is_empty() && q.error.is_none(), "{:?}", q.error);
+        assert!(run_once(&failing).error.is_some());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
