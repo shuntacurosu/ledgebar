@@ -41,11 +41,9 @@ impl Plugin {
         let _ = self.tx.send(Cmd::Refresh);
     }
 
-    /// Runs a menu item's `bash=`, then its `refresh=true` the way xbar orders them: after the
-    /// command finishes (`terminal=false`), and half a second after any other action.
     pub fn act(&self, params: &[(String, String)], dark: bool) {
         let get = |k: &str| params.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.as_str());
-        let child = run_shell_action(params, &self.path, dark);
+        let child = run_shell_action(params, &self.path, dark).filter(|_| get("terminal") == Some("false"));
         if get("refresh") != Some("true") {
             return;
         }
@@ -116,8 +114,6 @@ fn tool(names: &[&str]) -> Option<PathBuf> {
     names.iter().find_map(|n| find_in_path(n))
 }
 
-/// PowerShell's own `#Requires -PSEdition Desktop`: the script needs Windows PowerShell 5.1
-/// (Windows Runtime types, older modules), which PowerShell 7 refuses to run it under.
 fn requires_windows_powershell(source: &str) -> bool {
     source.lines().any(|line| {
         let words: Vec<String> = line.split_whitespace().map(str::to_ascii_lowercase).collect();
@@ -300,7 +296,6 @@ fn is_script(path: &Path) -> bool {
     path.extension().is_some() && ext(path) != "exe"
 }
 
-/// Starts an item's `bash=` command; the child comes back when Ledgebar can wait for it (`terminal=false`).
 fn run_shell_action(params: &[(String, String)], plugin: &Path, dark: bool) -> Option<Child> {
     let get = |k: &str| params.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.as_str());
     let exe = get("shell").or(get("bash"))?;
@@ -318,8 +313,7 @@ fn run_shell_action(params: &[(String, String)], plugin: &Path, dark: bool) -> O
     plugin_env(&mut cmd, plugin, dark);
     let terminal = get("terminal") != Some("false");
     cmd.creation_flags(if terminal { CREATE_NEW_CONSOLE } else { CREATE_NO_WINDOW });
-    let child = cmd.spawn().ok()?;
-    (!terminal).then_some(child)
+    cmd.spawn().ok()
 }
 
 #[cfg(test)]
@@ -337,14 +331,21 @@ mod tests {
 
     #[test]
     fn refresh_waits_for_the_command_then_settles() {
-        let (tx, rx) = mpsc::channel();
-        let plugin = Plugin { path: std::env::temp_dir().join("x.10s.cmd"), tx };
+        let dir = std::env::temp_dir().join(format!("ledgebar-act-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let marker = dir.join("done.txt");
         let p = |k: &str, v: &str| (k.to_string(), v.to_string());
-        let started = Instant::now();
-        // ping waits about a second between its two echoes
-        plugin.act(&[p("bash", "ping.exe"), p("param1", "-n"), p("param2", "2"), p("param3", "127.0.0.1"), p("terminal", "false"), p("refresh", "true")], false);
+        let (tx, rx) = mpsc::channel();
+        let plugin = Plugin { path: dir.join("x.10s.cmd"), tx };
+        plugin.act(
+            &[p("bash", "cmd.exe"), p("param1", "/c"), p("param2", "ping -n 2 127.0.0.1 >nul & echo done>done.txt"), p("terminal", "false"), p("refresh", "true")],
+            false,
+        );
         assert!(matches!(rx.recv_timeout(Duration::from_secs(10)), Ok(Cmd::Refresh)));
-        assert!(started.elapsed() >= Duration::from_millis(1400), "refreshed after {:?}", started.elapsed());
+        let finished = std::fs::metadata(&marker).expect("refreshed before the command finished").modified().unwrap();
+        let settled = SystemTime::now().duration_since(finished).unwrap();
+        assert!(settled >= SETTLE_BEFORE_REFRESH, "refreshed {settled:?} after the command finished");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
