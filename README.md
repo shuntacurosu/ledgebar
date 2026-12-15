@@ -34,7 +34,7 @@ Tray icons can only show a picture, so the numbers you care about stay hidden un
 ## What you can put there
 
 - **Your PC:** CPU and memory (included), battery, disk space, network speed.
-- **Work:** open pull requests, CI status, on-call alerts, your Claude Code token use (included).
+- **Work:** open pull requests, CI status, on-call alerts.
 - **Money:** stock and crypto prices, exchange rates.
 - **Life:** the weather, the next train, time in other cities, sports scores.
 
@@ -43,7 +43,7 @@ Ledgebar runs plugins written for [xbar](https://github.com/matryer/xbar), the M
 ## Get started
 
 1. **Install.** Download [`ledgebar-setup.exe`](../../releases/latest/download/ledgebar-setup.exe) and run it. It installs for your account, without admin rights. Windows may say "Windows protected your PC" because the file isn't code-signed yet ([why](#is-it-safe)): click **More info → Run anyway**.
-2. **Look next to the clock.** Four example plugins appear: CPU/RAM, today's Claude Code token use, the song or video playing in any app, and a dark/light mode switch. Click one to see its menu.
+2. **Look next to the clock.** Three example plugins appear: CPU/RAM, the song or video playing in any app, and a dark/light mode switch. Click one to see its menu.
 3. **Add more.** In any menu, choose **Browse Plugins…**, pick one, and click **Install…**. It shows up on the taskbar a few seconds later.
 
 That's it. In any menu you'll also find **Start at Login** (off until you turn it on), **Open Plugin Folder** and **Quit Ledgebar**. After quitting, press the Windows key and type *Ledgebar* to start it again.
@@ -219,7 +219,7 @@ The Windows binaries are **not code-signed yet**. We plan to apply to the [SignP
 
 ## Privacy
 
-Ledgebar will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Ledgebar itself only runs the plugin scripts in your plugin folder and opens links you click. When you open **Browse Plugins…**, it downloads the list of xbar-plugins from GitHub (`api.github.com`), and the plugins you select or install (`raw.githubusercontent.com`); these requests carry nothing about you beyond what any web request does. Ledgebar sends no usage data or telemetry. What a plugin does, including any network access, is defined by that plugin's script, which you choose to install. The bundled example plugins only read local information: Claude Code logs on your disk, CPU and memory usage, what Windows' media controls say is playing, and the dark/light setting, which the Dark Mode plugin changes only when you choose it from its menu.
+Ledgebar will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Ledgebar itself only runs the plugin scripts in your plugin folder and opens links you click. When you open **Browse Plugins…**, it downloads the list of xbar-plugins from GitHub (`api.github.com`), and the plugins you select or install (`raw.githubusercontent.com`); these requests carry nothing about you beyond what any web request does. Ledgebar sends no usage data or telemetry. What a plugin does, including any network access, is defined by that plugin's script, which you choose to install. The bundled example plugins only read local information: CPU and memory usage, what Windows' media controls say is playing, and the dark/light setting, which the Dark Mode plugin changes only when you choose it from its menu.
 
 ## License
 

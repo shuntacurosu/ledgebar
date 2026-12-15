@@ -6,8 +6,8 @@ Usage (Ledgebar running, ffmpeg on PATH, don't touch the mouse for ~15 s):
 Also writes <out.gif>.sha256; scripts/check-repo.py rejects a docs/demo.gif that doesn't match it.
 
 The official demo uses four plugins, in this order:
-    claude-today.2m.py and sys.10s.ps1 (examples/plugins), ethusd.1m.sh and fuzzyclock.1s.py (from xbar-plugins),
-    all copied into the plugin folder Ledgebar is using
+    claude-today.2m.py (git show d0e0eff:examples/plugins/claude-today.2m.py), sys.10s.ps1 (examples/plugins),
+    ethusd.1m.sh and fuzzyclock.1s.py (from xbar-plugins), all copied into the plugin folder Ledgebar is using
 """
 
 import ctypes
