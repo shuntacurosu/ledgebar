@@ -22,13 +22,13 @@ if ($Action -eq 'off') { Stop-Holder; exit }
 if ($Action -ne 'show') {
     Stop-Holder
     $minutes = if ($Action -eq 'on') { 0 } else { [int]$Action }
-    $seconds = if ($minutes) { $minutes * 60 } else { [int]::MaxValue }
+    $wait = if ($minutes) { "Start-Sleep -Seconds $($minutes * 60)" } else { 'while ($true) { Start-Sleep -Seconds 3600 }' }
     # Windows honors the request only while the thread that made it lives, so a hidden process makes it and waits.
     $holderScript = @"
 Add-Type -Namespace LedgebarKeepAwake -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
 `$ES_CONTINUOUS, `$ES_SYSTEM_REQUIRED, `$ES_DISPLAY_REQUIRED = [uint32]2147483648, [uint32]1, [uint32]2
 [LedgebarKeepAwake.Power]::SetThreadExecutionState(`$ES_CONTINUOUS -bor `$ES_SYSTEM_REQUIRED -bor `$ES_DISPLAY_REQUIRED) | Out-Null
-Start-Sleep -Seconds $seconds
+$wait
 "@
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($holderScript))
     $powershell = (Get-Process -Id $PID).Path
