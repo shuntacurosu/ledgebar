@@ -4,10 +4,6 @@ Usage (Ledgebar running, ffmpeg on PATH, don't touch the mouse for ~15 s):
     python scripts/record-demo.py [out.gif]
 
 Also writes <out.gif>.sha256; scripts/check-repo.py rejects a docs/demo.gif that doesn't match it.
-
-The official demo uses four plugins, in this order:
-    claude-today.2m.py (git show d0e0eff:examples/plugins/claude-today.2m.py), sys.10s.ps1 (examples/plugins),
-    ethusd.1m.sh and fuzzyclock.1s.py (from xbar-plugins), all copied into the plugin folder Ledgebar is using
 """
 
 import ctypes
@@ -78,10 +74,6 @@ def find_items(tb):
     if start is not None:
         runs.append((start, last))
     return [left + (a + b) // 2 for a, b in runs]
-
-
-def without_private_first_item(items):
-    return items[1:]
 
 
 def hide_desktop_behind(x, y, width, height, seconds):
@@ -165,7 +157,6 @@ def main():
     rec_h = bar_h + MENU_ROOM_PX
     rx, ry = tray_left + MENU_OVERHANG_PX - REC_W, tb.bottom - rec_h
     rest = (rx + REC_W // 2, ry + MENU_ROOM_PX // 2)
-    hover = without_private_first_item(items)
     target, neighbor = items[-1], items[-2]
     print(f"items at {items}; recording {REC_W}x{rec_h} at ({rx},{ry})")
 
@@ -181,9 +172,9 @@ def main():
              "-i", "desktop", "-c:v", "libx264rgb", "-crf", "0", "-preset", "ultrafast", str(mkv)])
         try:
             time.sleep(0.9)
-            glide(hover[0], bar_y, 0.45)
+            glide(items[0], bar_y, 0.45)
             time.sleep(0.55)
-            for x in hover[1:]:
+            for x in items[1:]:
                 glide(x, bar_y, 0.3)
                 time.sleep(0.5)
             click()
