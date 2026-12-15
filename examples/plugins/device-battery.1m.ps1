@@ -181,10 +181,16 @@ foreach ($receiver in Find-Collections $LONG_REPORTS) {
                 $count = $hid.Request($index, $naming, 0, $null, $REPLY_TIMEOUT_MS)
                 if ($count -and $count[0] -gt 0) {
                     $length = $count[0]
-                    $name = -join $(for ($at = 0; $at -lt $length; $at += 16) {
+                    $chunks = [System.Collections.Generic.List[byte[]]]::new()
+                    for ($at = 0; $at -lt $length; $at += 16) {
                         $chunk = $hid.Request($index, $naming, 1, [byte[]]@($at), $REPLY_TIMEOUT_MS)
-                        if ($chunk) { [Text.Encoding]::ASCII.GetString($chunk, 0, [Math]::Min(16, $length - $at)) }
-                    })
+                        if (-not $chunk) { break }
+                        $chunks.Add($chunk)
+                    }
+                    if ($chunks.Count * 16 -ge $length) {
+                        $bytes = [byte[]]@($chunks | ForEach-Object { $_ })
+                        $name = [Text.Encoding]::ASCII.GetString($bytes, 0, $length)
+                    }
                 }
                 $type = $hid.Request($index, $naming, 2, $null, $REPLY_TIMEOUT_MS)
                 if ($type -and $TYPE_ICONS.ContainsKey([int]$type[0])) { $icon = $TYPE_ICONS[[int]$type[0]] }
