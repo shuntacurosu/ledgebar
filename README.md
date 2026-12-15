@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Ledgebar on the Windows 11 taskbar: hovering items, opening the CPU menu, and sliding to the clock to switch menus" width="570">
+  <img src="docs/demo.gif" alt="Ledgebar on the Windows 11 taskbar: hovering items, opening the CPU menu, and sliding to the song that is playing to switch menus" width="762">
 </p>
 
 <p align="center">
