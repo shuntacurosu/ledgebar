@@ -25,8 +25,9 @@ u.GetAncestor.restype = w.HWND
 u.FindWindowW.restype = w.HWND
 u.FindWindowExW.restype = w.HWND
 
-REC_W = 570
-MENU_ROOM_PX = 280
+MIN_REC_W = 570
+BAR_MARGIN_PX = 24
+MENU_ROOM_PX = 340
 MENU_OVERHANG_PX = 117
 TEXT_LUMA = 140
 MAX_GAP_IN_ITEM_PX = 14
@@ -73,7 +74,7 @@ def find_items(tb):
             start = None
     if start is not None:
         runs.append((start, last))
-    return [left + (a + b) // 2 for a, b in runs]
+    return left, [left + (a + b) // 2 for a, b in runs]
 
 
 def hide_desktop_behind(x, y, width, height, seconds):
@@ -127,12 +128,12 @@ def esc():
     u.keybd_event(0x1B, 0, 2, 0)
 
 
-def mask_tray_and_encode(mkv, out, rec_h, tray_x, bar_h):
+def mask_tray_and_encode(mkv, out, rec_h, tray_x, bar_h, rec_w):
     color = subprocess.run(
         ["ffmpeg", "-v", "error", "-ss", "0.5", "-i", str(mkv), "-frames:v", "1",
          "-vf", f"crop=1:1:6:{rec_h - bar_h // 2}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
         capture_output=True, check=True).stdout.hex()
-    vf = (f"drawbox=x={tray_x}:y={rec_h - bar_h}:w={REC_W - tray_x}:h={bar_h}:color=0x{color}:t=fill,"
+    vf = (f"drawbox=x={tray_x}:y={rec_h - bar_h}:w={rec_w - tray_x}:h={bar_h}:color=0x{color}:t=fill,"
           "fps=20,split[a][b];[a]palettegen=stats_mode=diff:max_colors=128[p];"
           "[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -149,26 +150,27 @@ def main():
     tbw = u.FindWindowW("Shell_TrayWnd", None)
     tb = rect(tbw)
     tray_left = rect(u.FindWindowExW(tbw, None, "TrayNotifyWnd", None)).left
-    items = find_items(tb)
+    bar_left, items = find_items(tb)
     if len(items) < 3:
         sys.exit(f"Need at least 3 items on the bar, found {len(items)}.")
     bar_y = (tb.top + tb.bottom) // 2
     bar_h = tb.bottom - tb.top
     rec_h = bar_h + MENU_ROOM_PX
-    rx, ry = tray_left + MENU_OVERHANG_PX - REC_W, tb.bottom - rec_h
-    rest = (rx + REC_W // 2, ry + MENU_ROOM_PX // 2)
+    rec_w = max(MIN_REC_W, tray_left + MENU_OVERHANG_PX - bar_left + BAR_MARGIN_PX)
+    rx, ry = tray_left + MENU_OVERHANG_PX - rec_w, tb.bottom - rec_h
+    rest = (rx + rec_w // 2, ry + MENU_ROOM_PX // 2)
     target, neighbor = items[-1], items[-2]
-    print(f"items at {items}; recording {REC_W}x{rec_h} at ({rx},{ry})")
+    print(f"items at {items}; recording {rec_w}x{rec_h} at ({rx},{ry})")
 
     orig = cursor()
-    th = hide_desktop_behind(rx, ry, REC_W, MENU_ROOM_PX, SECONDS + 3)
+    th = hide_desktop_behind(rx, ry, rec_w, MENU_ROOM_PX, SECONDS + 3)
     u.SetCursorPos(*rest)
     time.sleep(1.2)
     with tempfile.TemporaryDirectory() as tmp:
         mkv = Path(tmp) / "rec.mkv"
         rec = subprocess.Popen(
             ["ffmpeg", "-v", "error", "-y", "-f", "gdigrab", "-framerate", "30", "-draw_mouse", "1",
-             "-offset_x", str(rx), "-offset_y", str(ry), "-video_size", f"{REC_W}x{rec_h}", "-t", str(SECONDS),
+             "-offset_x", str(rx), "-offset_y", str(ry), "-video_size", f"{rec_w}x{rec_h}", "-t", str(SECONDS),
              "-i", "desktop", "-c:v", "libx264rgb", "-crf", "0", "-preset", "ultrafast", str(mkv)])
         try:
             time.sleep(0.9)
@@ -191,7 +193,7 @@ def main():
             u.SetCursorPos(*orig)
         th.join()
 
-        mask_tray_and_encode(mkv, out, rec_h, tray_x=tray_left - rx, bar_h=bar_h)
+        mask_tray_and_encode(mkv, out, rec_h, tray_x=tray_left - rx, bar_h=bar_h, rec_w=rec_w)
     record_hash(out)
     print(f"wrote {out} ({out.stat().st_size // 1024} KB) and its .sha256")
 
