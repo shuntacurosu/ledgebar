@@ -114,6 +114,19 @@ fn tool(names: &[&str]) -> Option<PathBuf> {
     names.iter().find_map(|n| find_in_path(n))
 }
 
+/// Windows PowerShell scripts are often UTF-16 (the ISE's default) or in the ANSI code page.
+fn script_text(bytes: &[u8]) -> String {
+    let utf16 = |be: bool| {
+        let units: Vec<u16> = bytes[2..].chunks_exact(2).map(|c| if be { u16::from_be_bytes([c[0], c[1]]) } else { u16::from_le_bytes([c[0], c[1]]) }).collect();
+        String::from_utf16_lossy(&units)
+    };
+    match bytes {
+        [0xFF, 0xFE, ..] => utf16(false),
+        [0xFE, 0xFF, ..] => utf16(true),
+        _ => String::from_utf8_lossy(bytes).into_owned(),
+    }
+}
+
 fn requires_windows_powershell(source: &str) -> bool {
     source.lines().any(|line| {
         let words: Vec<String> = line.split_whitespace().map(str::to_ascii_lowercase).collect();
@@ -170,7 +183,7 @@ fn command_for(path: &Path) -> Result<Command, String> {
         }
         "ps1" => {
             // リダイレクト時の出力は OEM コードページになるので UTF-8 に固定する
-            let desktop = std::fs::read_to_string(path).is_ok_and(|s| requires_windows_powershell(&s));
+            let desktop = std::fs::read(path).is_ok_and(|b| requires_windows_powershell(&script_text(&b)));
             let ps = if desktop { tool(&["powershell.exe"]) } else { tool(&["pwsh.exe", "powershell.exe"]) };
             let ps = ps.ok_or_else(|| need("PowerShell"))?;
             let quoted = path.to_string_lossy().replace('\'', "''");
@@ -327,6 +340,17 @@ mod tests {
         assert!(!requires_windows_powershell("#Requires -PSEdition Core"));
         assert!(!requires_windows_powershell("'#Requires -PSEdition Desktop' is how you ask for it"));
         assert!(!requires_windows_powershell("Get-Date"));
+    }
+
+    #[test]
+    fn finds_requires_in_utf16_and_ansi_scripts() {
+        let line = "# \u{30e1}\u{30e2}\r\n#Requires -PSEdition Desktop\r\n";
+        let le: Vec<u8> = [0xFF, 0xFE].into_iter().chain(line.encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        let be: Vec<u8> = [0xFE, 0xFF].into_iter().chain(line.encode_utf16().flat_map(u16::to_be_bytes)).collect();
+        let shift_jis = b"# \x83\x81\x83\x82\r\n#Requires -PSEdition Desktop\r\n";
+        for bytes in [&le[..], &be[..], &shift_jis[..]] {
+            assert!(requires_windows_powershell(&script_text(bytes)));
+        }
     }
 
     #[test]
