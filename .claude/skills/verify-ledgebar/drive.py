@@ -30,6 +30,7 @@ import ctypes
 import json
 import os
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -44,7 +45,8 @@ PLUGINS = WORK / "plugins"
 RUN = WORK / "run.json"
 EVIDENCE_ROOT = WORK / "evidence"
 EXPECTED_ITEMS = 3
-TEXT_LUMA = 140
+# How far a pixel must be from the taskbar color to count as text: a dark taskbar is near 30, a light one near 240.
+TEXT_CONTRAST = 100
 MAX_GAP_IN_ITEM_PX = 14
 MENU_ROOM_PX = 320
 MENU_OVERHANG_PX = 160
@@ -281,7 +283,8 @@ def items():
     raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "gdigrab", "-offset_x", str(left), "-offset_y", str(tb.top),
                           "-video_size", f"{width}x{height}", "-i", "desktop", "-frames:v", "1",
                           "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
-    lit = [max(raw[y * width + x] for y in range(10, height - 10)) > TEXT_LUMA for x in range(width)]
+    background = statistics.median(raw)
+    lit = [max(abs(raw[y * width + x] - background) for y in range(10, height - 10)) > TEXT_CONTRAST for x in range(width)]
     runs, start, last = [], None, 0
     for x, on in enumerate(lit):
         if on:

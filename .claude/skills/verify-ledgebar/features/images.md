@@ -24,5 +24,5 @@ Preconditions:
 
 ## Gotchas
 
-- `items` finds items by bright pixels, so ALPHA's span starts at the circle, not the text.
+- `items` finds items by the pixels that stand out from the taskbar, so ALPHA's span starts at the circle, not the text.
 - The fixtures keep the base64 inline in the `.py` files. Writing it through a Windows text file adds `\r`, which breaks the Python string.

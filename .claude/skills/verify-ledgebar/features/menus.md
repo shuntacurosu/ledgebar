@@ -31,7 +31,7 @@ Preconditions:
 - **CSS colors and dropdown=false.** In the same shot, `Teal item` is teal and `Hidden item` is absent.
 - **ANSI.** In the same shot, `ANSI red bold green under orange` shows red, bold green, underlined and orange words, and `Backgrounds red green` has a red and a dark green box behind those words. On the bar, `GAMMA two` has `GAMMA` in cyan and `two` on blue (`$D shot` after the header cycles).
 - **Font and size.** In the same shot, `Mono big item` (`font=Menlo size=18`) is in Consolas and larger, and `Small item` (`size=9`) is smaller. Neither overlaps its neighbors.
-- **Light mode.** Launch with `LEDGEBAR_THEME=light` set. The bar text is dark, so `items` finds nothing; click the bar by coordinates from a dark-mode `items` run instead. The menu has a light background and dark text.
+- **Light mode.** Launch with `LEDGEBAR_THEME=light` set. On a dark taskbar the bar text is dark too, so `items` finds nothing; click the bar by coordinates from a dark-mode `items` run instead. The menu has a light background and dark text.
 - **Live while open.** Run `$D click 1`, wait 6 s, then `$D shot live`. Item 2 reads the other `GAMMA` line from the one before. Close with `$D menu-key esc`.
 
 ## Gotchas
