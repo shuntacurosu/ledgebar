@@ -33,7 +33,7 @@ $wait
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($holderScript))
     $powershell = (Get-Process -Id $PID).Path
     $process = Start-Process $powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-EncodedCommand', $encoded -WindowStyle Hidden -PassThru
-    $until = if ($minutes) { (Get-Date).AddMinutes($minutes).ToString('o') } else { $null }
+    $until = if ($minutes) { (Get-Date).ToUniversalTime().AddMinutes($minutes).Ticks } else { $null }
     @{ Pid = $process.Id; StartedTicks = $process.StartTime.ToUniversalTime().Ticks; Until = $until } | ConvertTo-Json | Set-Content $stateFile
     exit
 }
@@ -46,7 +46,7 @@ function Write-Choice($label, $action) { '{0} | bash="{1}" param1={2} terminal=f
 
 if ($holder) {
     if ($holder.Until) {
-        $until = [datetime]::Parse($holder.Until)
+        $until = [datetime]::new($holder.Until, 'Utc').ToLocalTime()
         $left = [math]::Max(1, [math]::Ceiling(($until - (Get-Date)).TotalMinutes))
         $leftText = if ($left -ge 60) { '{0}h{1:00}m' -f [math]::Floor($left / 60), ($left % 60) } else { "$($left)m" }
         "$cup $leftText"
