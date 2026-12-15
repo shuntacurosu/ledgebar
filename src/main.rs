@@ -193,12 +193,12 @@ fn is_dark_mode() -> bool {
 }
 
 /// uxtheme の序数 135 (SetPreferredAppMode) / 136 (FlushMenuThemes) は非公開 API
-fn enable_dark_menus() {
+fn set_menu_theme(dark: bool) {
     unsafe {
         let Ok(ux) = LoadLibraryW(w!("uxtheme.dll")) else { return };
         if let Some(set_mode) = GetProcAddress(ux, PCSTR(135 as *const u8)) {
             let f: extern "system" fn(i32) -> i32 = std::mem::transmute(set_mode);
-            f(2); // ForceDark
+            f(if dark { 2 } else { 3 }); // ForceDark, ForceLight
         }
         if let Some(flush) = GetProcAddress(ux, PCSTR(136 as *const u8)) {
             let f: extern "system" fn() = std::mem::transmute(flush);
@@ -395,7 +395,7 @@ impl App {
                 continue;
             }
             let hwnd = self.hwnd.0 as isize;
-            let p = plugin::spawn(path, self.dark, self.tx.clone(), move || unsafe {
+            let p = plugin::spawn(path, self.tx.clone(), move || unsafe {
                 let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_APP_RESULTS, WPARAM(0), LPARAM(0));
             });
             self.entries.insert(name, Entry { plugin: p, result: None });
@@ -422,6 +422,19 @@ impl App {
             changed |= self.entries.values().any(|e| e.result.as_ref().is_some_and(|r| r.output.header.len() > 1));
         }
         changed
+    }
+
+    /// Windows says nothing about which setting changed, so the theme is read again on each change.
+    fn follow_theme(&mut self) {
+        let dark = is_dark_mode();
+        if dark == self.dark {
+            return;
+        }
+        self.dark = dark;
+        set_menu_theme(dark);
+        for e in self.entries.values() {
+            e.plugin.refresh();
+        }
     }
 
     fn fg(&self) -> (u8, u8, u8) {
@@ -693,7 +706,7 @@ impl App {
                     open_url(&href);
                 }
                 if let Some(e) = self.entries.get(key) {
-                    e.plugin.act(&params, self.dark);
+                    e.plugin.act(&params);
                 }
             }
         }
@@ -814,6 +827,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         WM_DRAWITEM if menu_draw::on_draw(lparam) => LRESULT(1),
         WM_DISPLAYCHANGE | WM_DPICHANGED | WM_SETTINGCHANGE => {
             with_app(|app| {
+                app.follow_theme();
                 app.sync_bars();
                 app.render();
             });
@@ -852,9 +866,7 @@ fn main() -> Result<()> {
             return Ok(());
         }
         let dark = is_dark_mode();
-        if dark {
-            enable_dark_menus();
-        }
+        set_menu_theme(dark);
 
         let hinst = GetModuleHandleW(None)?;
         let wc = WNDCLASSW {

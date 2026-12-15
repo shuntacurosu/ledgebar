@@ -41,9 +41,9 @@ impl Plugin {
         let _ = self.tx.send(Cmd::Refresh);
     }
 
-    pub fn act(&self, params: &[(String, String)], dark: bool) {
+    pub fn act(&self, params: &[(String, String)]) {
         let get = |k: &str| params.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.as_str());
-        let child = run_shell_action(params, &self.path, dark).filter(|_| get("terminal") == Some("false"));
+        let child = run_shell_action(params, &self.path).filter(|_| get("terminal") == Some("false"));
         if get("refresh") != Some("true") {
             return;
         }
@@ -53,10 +53,13 @@ impl Plugin {
             if let Some(mut c) = child {
                 let _ = c.wait();
             }
+            // xbar refreshes only after the settle; refreshing first as well shows a change the
+            // command made at once a half second sooner, and the second run catches a slow one.
+            let _ = tx.send(Cmd::Refresh);
             if settle {
                 std::thread::sleep(SETTLE_BEFORE_REFRESH);
+                let _ = tx.send(Cmd::Refresh);
             }
-            let _ = tx.send(Cmd::Refresh);
         });
     }
 }
@@ -213,8 +216,9 @@ fn command_for(path: &Path) -> Result<Command, String> {
     Ok(cmd)
 }
 
-fn plugin_env(cmd: &mut Command, plugin: &Path, dark: bool) {
-    let dark = if dark { "true" } else { "false" };
+/// The theme is read at each run, so a plugin started before a switch between dark and light sees the new one.
+fn plugin_env(cmd: &mut Command, plugin: &Path) {
+    let dark = if crate::is_dark_mode() { "true" } else { "false" };
     cmd.envs(crate::vars::env_for(plugin))
         .env("XBARDarkMode", dark)
         .env("BitBarDarkMode", dark)
@@ -230,13 +234,13 @@ fn read_all(mut r: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8
     })
 }
 
-pub fn run_once(path: &Path, dark: bool) -> RunResult {
+pub fn run_once(path: &Path) -> RunResult {
     let fail = |e: String| RunResult { output: Output::default(), error: Some(e), at: SystemTime::now() };
     let mut cmd = match command_for(path) {
         Ok(c) => c,
         Err(e) => return fail(e),
     };
-    plugin_env(&mut cmd, path, dark);
+    plugin_env(&mut cmd, path);
     cmd.current_dir(path.parent().unwrap_or(Path::new(".")))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -278,7 +282,6 @@ pub fn run_once(path: &Path, dark: bool) -> RunResult {
 
 pub fn spawn(
     path: PathBuf,
-    dark: bool,
     results: Sender<(PathBuf, RunResult)>,
     notify: impl Fn() + Send + 'static,
 ) -> Plugin {
@@ -287,7 +290,7 @@ pub fn spawn(
     let p = path.clone();
     std::thread::spawn(move || {
         loop {
-            let res = run_once(&p, dark);
+            let res = run_once(&p);
             if results.send((p.clone(), res)).is_err() {
                 return;
             }
@@ -309,7 +312,7 @@ fn is_script(path: &Path) -> bool {
     path.extension().is_some() && ext(path) != "exe"
 }
 
-fn run_shell_action(params: &[(String, String)], plugin: &Path, dark: bool) -> Option<Child> {
+fn run_shell_action(params: &[(String, String)], plugin: &Path) -> Option<Child> {
     let get = |k: &str| params.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.as_str());
     let exe = get("shell").or(get("bash"))?;
     let mut args: Vec<(u32, &str)> = params
@@ -323,7 +326,7 @@ fn run_shell_action(params: &[(String, String)], plugin: &Path, dark: bool) -> O
         _ => Command::new(exe),
     };
     cmd.args(args.iter().map(|(_, v)| *v)).current_dir(plugin.parent().unwrap_or(Path::new(".")));
-    plugin_env(&mut cmd, plugin, dark);
+    plugin_env(&mut cmd, plugin);
     let terminal = get("terminal") != Some("false");
     cmd.creation_flags(if terminal { CREATE_NEW_CONSOLE } else { CREATE_NO_WINDOW });
     cmd.spawn().ok()
@@ -354,7 +357,7 @@ mod tests {
     }
 
     #[test]
-    fn refresh_waits_for_the_command_then_settles() {
+    fn refreshes_when_the_command_ends_and_again_after_the_settle() {
         let dir = std::env::temp_dir().join(format!("ledgebar-act-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join("done.txt");
@@ -363,12 +366,16 @@ mod tests {
         let plugin = Plugin { path: dir.join("x.10s.cmd"), tx };
         plugin.act(
             &[p("bash", "cmd.exe"), p("param1", "/c"), p("param2", "ping -n 2 127.0.0.1 >nul & echo done>done.txt"), p("terminal", "false"), p("refresh", "true")],
-            false,
         );
-        assert!(matches!(rx.recv_timeout(Duration::from_secs(10)), Ok(Cmd::Refresh)));
-        let finished = std::fs::metadata(&marker).expect("refreshed before the command finished").modified().unwrap();
-        let settled = SystemTime::now().duration_since(finished).unwrap();
-        assert!(settled >= SETTLE_BEFORE_REFRESH, "refreshed {settled:?} after the command finished");
+        let since_command_ended = || {
+            assert!(matches!(rx.recv_timeout(Duration::from_secs(10)), Ok(Cmd::Refresh)));
+            let finished = std::fs::metadata(&marker).expect("refreshed before the command finished").modified().unwrap();
+            SystemTime::now().duration_since(finished).unwrap()
+        };
+        let first = since_command_ended();
+        assert!(first < SETTLE_BEFORE_REFRESH, "first refresh {first:?} after the command finished");
+        let second = since_command_ended();
+        assert!(second >= SETTLE_BEFORE_REFRESH, "second refresh {second:?} after the command finished");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
